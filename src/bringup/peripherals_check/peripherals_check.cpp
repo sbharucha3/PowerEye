@@ -33,7 +33,7 @@
 // ---------- configuration ----------
 static const int      SDA_PIN  = 3;        // D2
 static const int      SCL_PIN  = 4;        // D3
-static const uint32_t I2C_HZ   = 10000;    // the PCA9685 only answers writes at slow clocks on this wiring (see i2c_probe)
+static uint32_t       I2C_HZ   = 100000;   // chosen at boot by autoClock(): the fastest clock the PCA9685 accepts writes at
 static const uint8_t  OLED_ADDR = 0x3C;
 static const uint8_t  PCA_ADDR  = 0x40;
 static const uint8_t  LED_RED    = 0;      // LED 1: PCA9685 channel for the red anode
@@ -218,6 +218,25 @@ void channelWalk() {
 
 void runAll() { i2cScan(); oledTest(); ledTest(); }
 
+// Some wiring only lets the PCA9685 accept writes at slow clocks (bench test 2026-11-23). Try 400/100/50/10 kHz
+// and keep the first one where 8 writes in a row are acknowledged.
+uint32_t autoClock() {
+  const uint32_t opts[] = {400000, 100000, 50000, 10000};
+  if (!i2cPresent(PCA_ADDR)) return 100000;
+  for (uint32_t hz : opts) {
+    Wire.setClock(hz); oled.setBusClock(hz);
+    int ok = 0;
+    for (int i = 0; i < 8; i++) {
+      Wire.beginTransmission(PCA_ADDR); Wire.write((uint8_t)0x00); Wire.write((uint8_t)0x20);
+      ok += (Wire.endTransmission() == 0);
+      delay(2);
+    }
+    Serial.printf("  clock %lu Hz: %d/8 PCA9685 writes ok\n", (unsigned long)hz, ok);
+    if (ok == 8) return hz;
+  }
+  return 10000;
+}
+
 void setup() {
   Serial.begin(115200);
   uint32_t t0 = millis();
@@ -225,6 +244,8 @@ void setup() {
 
   Wire.setPins(SDA_PIN, SCL_PIN);                          // set before oled.begin() starts Wire
   oled.begin();                                            // starts Wire on GPIO3/GPIO4
+  Serial.println("\nPicking the I2C clock...");
+  I2C_HZ = autoClock();
   Wire.setClock(I2C_HZ);
   oled.setBusClock(I2C_HZ);
 
