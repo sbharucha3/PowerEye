@@ -50,8 +50,24 @@ void IRAM_ATTR onDrdy() {
 }
 
 // ---------- PCA9685 ----------
+// The PCA9685 on this wiring only accepts writes at a slow bus clock (bench test 2026-11-23: fine at 10 kHz,
+// fails at 100 kHz and up), while the OLED is happy at 400 kHz. So PCA writes drop the clock to 10 kHz,
+// retry up to 3 times, then restore the fast clock for the OLED. Real fix: shorter wires / stronger pull-ups.
+const uint32_t PCA_HZ = 10000, OLED_HZ = 400000;
+bool pcaTx(const uint8_t *d, size_t n) {
+  Wire.setClock(PCA_HZ);
+  bool ok = false;
+  for (int t = 0; t < 3 && !ok; t++) {
+    Wire.beginTransmission(PCA_ADDR);
+    Wire.write(d, n);
+    ok = (Wire.endTransmission() == 0);
+  }
+  Wire.setClock(OLED_HZ);
+  return ok;
+}
 void pcaWrite(uint8_t reg, uint8_t val) {
-  Wire.beginTransmission(PCA_ADDR); Wire.write(reg); Wire.write(val); Wire.endTransmission();
+  uint8_t b[2] = {reg, val};
+  pcaTx(b, 2);
 }
 void pcaInit() {
   pcaWrite(0x00, 0x10);
@@ -65,10 +81,8 @@ void ledSet(uint8_t ch, uint16_t duty) {
   uint16_t on = 0, off = duty;
   if (duty == 0) { on = 0; off = 0x1000; }
   else if (duty >= 4095) { on = 0x1000; off = 0; }
-  Wire.beginTransmission(PCA_ADDR);
-  Wire.write(0x06 + 4 * ch);
-  Wire.write(on & 0xFF); Wire.write(on >> 8); Wire.write(off & 0xFF); Wire.write(off >> 8);
-  Wire.endTransmission();
+  uint8_t b[5] = {(uint8_t)(0x06 + 4 * ch), (uint8_t)(on & 0xFF), (uint8_t)(on >> 8), (uint8_t)(off & 0xFF), (uint8_t)(off >> 8)};
+  pcaTx(b, 5);
 }
 
 // bi-color LED helper: r/g = 0 or 1

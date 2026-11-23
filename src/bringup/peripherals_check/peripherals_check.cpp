@@ -33,7 +33,7 @@
 // ---------- configuration ----------
 static const int      SDA_PIN  = 3;        // D2
 static const int      SCL_PIN  = 4;        // D3
-static const uint32_t I2C_HZ   = 100000;   // start slow; try 400000 later
+static const uint32_t I2C_HZ   = 10000;    // the PCA9685 only answers writes at slow clocks on this wiring (see i2c_probe)
 static const uint8_t  OLED_ADDR = 0x3C;
 static const uint8_t  PCA_ADDR  = 0x40;
 static const uint8_t  LED_RED    = 0;      // LED 1: PCA9685 channel for the red anode
@@ -200,7 +200,20 @@ void oledTest() {
 
 // ---------- serial commands ----------
 void help() {
-  Serial.println("\ncommands: s scan | o oled | l leds | r red | g green | y both | x off | d dump | a all | v saver | ? help");
+  Serial.println("\ncommands: s scan | o oled | l leds | r red | g green | y both | x off | d dump | c channel walk | a all | v saver | ? help");
+}
+
+// Light PCA9685 channels 0..15 one at a time (1 s each) and print which one is on, so you can see
+// which physical LED color sits on which channel.
+void channelWalk() {
+  Serial.println("\n== channel walk: note which LED color lights for each channel ==");
+  if (!i2cPresent(PCA_ADDR)) { Serial.println("  PCA9685 not found"); return; }
+  ledsOff();
+  for (uint8_t ch = 0; ch < 16; ch++) {
+    Serial.printf("  channel %u on\n", ch);
+    ledSet(ch, 4095); delay(1000); ledSet(ch, 0);
+  }
+  Serial.println("  done");
 }
 
 void runAll() { i2cScan(); oledTest(); ledTest(); }
@@ -236,6 +249,7 @@ void loop() {
     case 'x': ledsOff(); break;
     case 'd': pcaDump(); break;
     case 'a': runAll(); break;
+    case 'c': channelWalk(); break;
     case 'v': Serial.println("screensaver: send any key to stop"); runScreensaver(oled, Serial); break;
     case '?': help(); break;
     default: break;
