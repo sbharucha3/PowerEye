@@ -70,10 +70,13 @@ void i2cScan() {
 
 // ---------- PCA9685 (raw registers, no library) ----------
 void pcaWrite(uint8_t reg, uint8_t val) {
-  Wire.beginTransmission(PCA_ADDR);
-  Wire.write(reg);
-  Wire.write(val);
-  Wire.endTransmission();
+  for (int t = 0; t < 4; t++) {                          // the first transfer after an idle gap often fails: retry
+    Wire.beginTransmission(PCA_ADDR);
+    Wire.write(reg);
+    Wire.write(val);
+    if (Wire.endTransmission() == 0) return;
+    delay(2);
+  }
 }
 
 void pcaInit(float freqHz) {
@@ -87,11 +90,14 @@ void pcaInit(float freqHz) {
 }
 
 void pcaSetPWM(uint8_t ch, uint16_t on, uint16_t off) {
-  Wire.beginTransmission(PCA_ADDR);
-  Wire.write(0x06 + 4 * ch);                              // LEDn_ON_L
-  Wire.write(on & 0xFF);  Wire.write(on >> 8);
-  Wire.write(off & 0xFF); Wire.write(off >> 8);
-  Wire.endTransmission();
+  for (int t = 0; t < 4; t++) {
+    Wire.beginTransmission(PCA_ADDR);
+    Wire.write(0x06 + 4 * ch);                              // LEDn_ON_L
+    Wire.write(on & 0xFF);  Wire.write(on >> 8);
+    Wire.write(off & 0xFF); Wire.write(off >> 8);
+    if (Wire.endTransmission() == 0) return;
+    delay(2);
+  }
 }
 
 // duty 0..4095
@@ -128,9 +134,12 @@ void ledTest() {
 
 // read back PCA9685 registers: after boot expect MODE1=0x20 MODE2=0x04 PRESCALE=5
 uint8_t pcaRead(uint8_t reg) {
-  Wire.beginTransmission(PCA_ADDR); Wire.write(reg); Wire.endTransmission(false);
-  Wire.requestFrom((int)PCA_ADDR, 1);
-  return Wire.available() ? Wire.read() : 0xFF;
+  for (int t = 0; t < 4; t++) {
+    Wire.beginTransmission(PCA_ADDR); Wire.write(reg);
+    if (Wire.endTransmission(false) == 0 && Wire.requestFrom((int)PCA_ADDR, 1) == 1 && Wire.available()) return Wire.read();
+    delay(2);
+  }
+  return 0xFF;                                              // 0xFF = read failed
 }
 void pcaDump() {
   Serial.printf("MODE1=0x%02X MODE2=0x%02X PRESCALE=%u\n", pcaRead(0x00), pcaRead(0x01), pcaRead(0xFE));
