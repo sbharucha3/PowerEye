@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
 """LoRa link debugger for src/lora_star: works when the hub and the nodes are plugged into different computers.
 
-Each computer records its own boards, then one computer compares the recordings:
+QUICK START (send this to whoever has the hub or the nodes):
+    python3 tools/link_debug/link_debug.py
+It records the boards on that computer for 3 minutes, then says what to do with the file.
+
+Details: each computer records its own boards, then one computer compares the recordings:
 
   1. On every computer, at the same time (hub computer and node computer(s)):
          python3 tools/link_debug/link_debug.py capture --minutes 3
@@ -142,6 +146,11 @@ def parse(line):
 
 
 # ------------------------------------------------------------------ capture
+def capture_cmd(args):
+    out, _ = capture(args)
+    print(f"Saved {out}. Run the same on the other computer, then: link_debug.py report <all .jsonl files>")
+
+
 def capture(args):
     ports = args.port or find_ports()
     if not ports:
@@ -156,6 +165,8 @@ def capture(args):
         with lock:
             f.write(json.dumps(rec) + "\n")
             f.flush()
+
+    roles = {}
 
     def run(path):
         try:
@@ -186,6 +197,7 @@ def capture(args):
                 log({"t": round(t, 3), "label": label, "port": path, "kind": kind, "line": line})
                 if kind == "role":
                     role = g[0]
+                    roles[path] = (g[0], g[1])
                 elif kind == "verbose":
                     if verbose is None:
                         turned_on = g[0] == "ON"
@@ -209,7 +221,7 @@ def capture(args):
     except KeyboardInterrupt:
         print("\nStopping early (nodes may be left with per-poll logging on; type 'v' to toggle).")
     f.close()
-    print(f"Saved {out}. Run the same on the other computer, then: link_debug.py report <all .jsonl files>")
+    return out, roles
 
 
 # ------------------------------------------------------------------ report
@@ -281,7 +293,11 @@ def load(paths):
 
 
 def report(args):
-    devs = load(args.files)
+    files = args.files or sorted(glob.glob("link_*.jsonl"))
+    if not files:
+        sys.exit("No link_*.jsonl recordings in this folder. Run the tool on each computer first.")
+    print("Comparing: " + ", ".join(os.path.basename(x) for x in files))
+    devs = load(files)
     hubs = [d for d in devs.values() if d.role == "HUB"]
     nodes = [d for d in devs.values() if d.role == "NODE"]
     other = [d for d in devs.values() if d.role is None]
@@ -391,7 +407,12 @@ def report(args):
                 if pct_n < 80:
                     problems.append(f"Node {nid}: missed {100 - pct_n:.0f}% of the hub's cycles (polls lost on the air, "
                                     "or the hub skipping it).")
-            if hub_cycles:
+            overlap = any(h.t0 is not None and n.t0 is not None and h.t0 - 120 <= n.t1 and n.t0 <= h.t1 + 120
+                          for h in hubs)                       # 2 min allowance for computer clock differences
+            if hub_cycles and not overlap:
+                problems.append(f"Node {nid}: its recording and the hub's don't overlap in time, so polls can't be "
+                                "matched. Record the hub and the nodes at the same time.")
+            if hub_cycles and overlap:
                 lo, hi = min(hub_cycles), max(hub_cycles)
                 inside = [c for c in cyc if lo - 2 <= c <= hi + 2]
                 if not inside:
@@ -451,18 +472,67 @@ def report(args):
     say("=" * 78)
 
 
+
+def guided():
+    print("""
+LoRa link debugger
+------------------
+This records the hub or node boards plugged into THIS computer for 3 minutes, so they can be compared with
+the boards on the other computer. It only reads from the boards; it doesn't change their settings.
+  - Close the Arduino Serial Monitor first (only one program can use a board's port at a time).
+  - Keep the hub and the nodes powered and running for the whole 3 minutes.
+  - Best: start this at the same time on the hub's computer and on the nodes' computer.
+""")
+    ports = find_ports()
+    if not ports:
+        sys.exit("No boards found on USB. Plug the board(s) in and run this again."
+                 + (" On Windows, first run: pip install pyserial" if serial is None and os.name == "nt" else ""))
+    print(f"Found {len(ports)} board(s): {', '.join(ports)}\n")
+    a = argparse.Namespace(port=ports, minutes=float(os.environ.get("LINK_DEBUG_MINUTES", "3")), label="tmp", out=time.strftime("link_tmp_%Y%m%d-%H%M%S.jsonl"))
+    out, roles = capture(a)
+    hubs = [r for r in roles.values() if r[0] == "HUB"]
+    nodes = sorted(int(r[1]) for r in roles.values() if r[0] == "NODE" and r[1])
+    tag = "hub" if hubs else ("nodes-" + "-".join(map(str, nodes)) if nodes else "unknown")
+    final = time.strftime(f"link_{tag}_%Y%m%d-%H%M%S.jsonl")
+    with open(out) as fh:
+        recs = [json.loads(x) for x in fh if x.strip()]
+    with open(final, "w") as fh:                      # name the recording after its boards
+        for r in recs:
+            r["label"] = tag
+            fh.write(json.dumps(r) + "\n")
+    os.remove(out)
+    found = (["HUB"] if hubs else []) + ([f"node(s) {', '.join(map(str, nodes))}"] if nodes else [])
+    print(f"\nDone. Recorded: {' + '.join(found) or 'boards that never answered (are they running lora_star?)'}")
+    print(f"Saved: {os.path.abspath(final)}")
+    others = [x for x in glob.glob("link_*.jsonl") if x != final and time.time() - os.path.getmtime(x) < 3600]
+    if others:
+        print("\nOther recordings from the last hour are in this folder, so comparing now:\n")
+        report(argparse.Namespace(files=[final] + sorted(others)))
+    else:
+        print("""
+NEXT STEP
+  Send the file above to the person debugging (Slack, email, Drive).
+  They put it in one folder with the other computer's file and run:
+      python3 tools/link_debug/link_debug.py report
+""")
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub = ap.add_subparsers(dest="cmd")
     c = sub.add_parser("capture", help="record the boards on this computer")
     c.add_argument("--minutes", type=float, default=3.0, help="how long to record (default 3)")
     c.add_argument("--port", action="append", help="serial port to use (repeatable; default: auto-detect)")
     c.add_argument("--label", help="name for this computer in the report, e.g. hub-pc (default: random)")
     c.add_argument("--out", help="output file (default: link_<label>_<time>.jsonl)")
     r = sub.add_parser("report", help="compare recordings from one or more computers")
-    r.add_argument("files", nargs="+", help=".jsonl files from 'capture'")
+    r.add_argument("files", nargs="*", help=".jsonl files from 'capture' (default: every link_*.jsonl here)")
     a = ap.parse_args()
-    capture(a) if a.cmd == "capture" else report(a)
+    if a.cmd is None:
+        guided()
+    elif a.cmd == "capture":
+        capture_cmd(a)
+    else:
+        report(a)
 
 
 if __name__ == "__main__":

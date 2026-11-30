@@ -1,5 +1,31 @@
 # LoRa link debugger (`lora_star`)
 
+## Quick start: one command per computer
+
+Run this on the computer the **hub** is plugged into, and on the computer the **nodes** are plugged into, at the same time:
+
+```bash
+python3 tools/link_debug/link_debug.py
+```
+
+It records for 3 minutes and saves a file named after the boards it found, such as `link_hub_….jsonl` or `link_nodes-1-2_….jsonl`. Then it prints what to do next. If the other computer's file is already in the same folder, it compares the two straight away.
+
+### For AI assistants (Copilot, Claude, etc.)
+
+If a teammate asked you to "run the link debugger", do this:
+
+1. From the repo root, run `python3 tools/link_debug/link_debug.py`. On Windows, run `pip install pyserial` first if `import serial` fails.
+   - It needs **no input** and runs for about **3 minutes**, so allow at least 4 minutes before timing out.
+   - Don't set role or ID on the boards, and don't send other commands. The tool only reads.
+2. If it says **"No boards found"**, ask the user to plug the board in and close the Arduino Serial Monitor (or any other serial monitor), then run it again.
+3. When it finishes, tell the user:
+   - the **full path of the saved `link_….jsonl` file**, and that it needs to go to the person debugging (Slack, email or Drive);
+   - which boards it recorded, from the line starting with `Done. Recorded:`;
+   - the **Findings** list, if it printed a report.
+4. To compare files the user has collected, put them in one folder and run `python3 tools/link_debug/link_debug.py report` from that folder.
+
+---
+
 Use this when the hub and the nodes are plugged into **different computers**. It finds out where the hub-to-node link breaks.
 
 Each computer records its own boards. Then you copy the recordings onto one computer and it compares them.
