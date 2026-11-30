@@ -121,6 +121,20 @@ const uint16_t CMD_RESET = 0x0011;
 
 SPIClass adcSPI(FSPI);
 SPISettings adcSettings(2000000, MSBFIRST, SPI_MODE1);
+
+// LTC6903 clock chip: powers up at about 1 kHz (ADC then makes about 0.5 samples/s),
+// so set it to 8.192 MHz on every boot, before the ADC is reset.
+// Word 0xCF60 = OCT 12, DAC 984, CNF 0 (both outputs on): 2^12 * 2078 / (2 - 984/1024) = 8.1915 MHz.
+const uint16_t LTC6903_8M192 = 0xCF60;
+static void clockChipInit() {
+  adcSPI.beginTransaction(SPISettings(1000000, MSBFIRST, SPI_MODE0));  // clock chip wants mode 0
+  digitalWrite(PIN_CS2, LOW); delayMicroseconds(2);
+  adcSPI.transfer16(LTC6903_8M192);
+  delayMicroseconds(2); digitalWrite(PIN_CS2, HIGH);
+  adcSPI.endTransaction();
+  delay(20);
+}
+
 volatile uint32_t drdyCount = 0;
 static int32_t latestVRaw = 0;
 static int32_t latestIRaw = 0;
@@ -530,6 +544,7 @@ void setup() {
   digitalWrite(PIN_CS2, HIGH);
   pinMode(PIN_DRDY, INPUT_PULLUP);
   adcSPI.begin(PIN_SCK, PIN_MISO, PIN_MOSI, -1);
+  clockChipInit();
 
   uint16_t response;
   int32_t ch0, ch1;

@@ -4,7 +4,7 @@
   Pin map (from the assembly guide):
     D5 = SCK, D6 = MOSI, D7 = MISO
     D0 = CS1 (ADC chip select)
-    D4 = CS2 (clock chip select, held HIGH here so it stays off the bus)
+    D4 = CS2 (LTC6903 clock chip select; programmed to 8.192 MHz at startup)
     D1 = DRDY (click pin 15 INT, active low)
 
   Channels:
@@ -43,6 +43,20 @@ const uint16_t CMD_RREG  = 0xA000;   // | (addr << 7) | (count - 1)
 
 SPIClass adcSPI(FSPI);
 SPISettings adcSettings(2000000, MSBFIRST, SPI_MODE1);  // ADC wants SPI mode 1
+
+// ---------------- LTC6903 clock chip ----------------
+// It powers up at about 1 kHz, which leaves the ADC making about 0.5 samples/s.
+// It must be set to 8.192 MHz on every boot, before the ADC is reset.
+// Word 0xCF60 = OCT 12, DAC 984, CNF 0 (both outputs on): 2^12 * 2078 / (2 - 984/1024) = 8.1915 MHz.
+const uint16_t LTC6903_8M192 = 0xCF60;
+void clockChipInit() {
+  adcSPI.beginTransaction(SPISettings(1000000, MSBFIRST, SPI_MODE0));  // clock chip wants mode 0
+  digitalWrite(PIN_CS2, LOW); delayMicroseconds(2);
+  adcSPI.transfer16(LTC6903_8M192);
+  delayMicroseconds(2); digitalWrite(PIN_CS2, HIGH);
+  adcSPI.endTransaction();
+  delay(20);
+}
 
 volatile uint32_t drdyCount = 0;
 void IRAM_ATTR onDrdy() { drdyCount = drdyCount + 1; }
@@ -97,6 +111,7 @@ void setup() {
   pinMode(PIN_DRDY, INPUT_PULLUP);
 
   adcSPI.begin(PIN_SCK, PIN_MISO, PIN_MOSI, -1);
+  clockChipInit();
 
   uint16_t r; int32_t a, b;
   adcFrame(CMD_RESET, r, a, b);
