@@ -143,6 +143,24 @@ bool adcInit() {
 }
 
 // ---------- OLED ----------
+// A missing or failing OLED makes every frame wait on I2C timeouts. On the bench that stretched one
+// reading from about 0.6 s to about 5 s, and lora_star's readSensors() sends 0 V / 0 A for any reading
+// older than 3 s. So check every 5 s that the OLED answers, skip drawing while it doesn't, and
+// re-initialise it when it comes back.
+bool oledReady(uint32_t now) {
+  static bool ok = true, checked = false;
+  static uint32_t lastCheck = 0;
+  if (!checked || now - lastCheck >= 5000) {
+    checked = true;
+    lastCheck = now;
+    Wire.beginTransmission(0x3C);
+    bool answers = (Wire.endTransmission() == 0);
+    if (answers && !ok) { oled.initDisplay(); oled.setPowerSave(0); }
+    ok = answers;
+  }
+  return ok;
+}
+
 void drawRows(const Reading &r, bool fault) {
   char top[24], bot[24], vs[16], is[16];
   const char *vStat, *iStat;
@@ -270,7 +288,7 @@ void senseTask(void *) {
     portEXIT_CRITICAL(&mux);
 
     ledTick(st, false);
-    drawRows(cur, false);
+    if (oledReady(now)) drawRows(cur, false);
   }
 }
 
