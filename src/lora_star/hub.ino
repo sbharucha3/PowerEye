@@ -9,10 +9,7 @@ Preferences devicePrefs;
 bool deviceRegistryReady = false;
 bool deviceRegistered[MAX_NODES + 1] = {};
 char deviceName[MAX_NODES + 1][25] = {};
-uint8_t deviceType[MAX_NODES + 1] = {};
 uint8_t deviceParent[MAX_NODES + 1] = {};
-
-enum : uint8_t { DEVICE_SOURCE = 1, DEVICE_LOAD = 2 };
 
 enum : uint8_t { H_IDLE, H_POLLING, H_WAIT };
 uint8_t  hState = H_IDLE;
@@ -517,8 +514,6 @@ void loadDeviceRegistry() {
     String fallback = "Node " + String(id);
     String name = devicePrefs.getString(deviceRegistryKey('n', id).c_str(), fallback);
     strlcpy(deviceName[id], name.c_str(), sizeof(deviceName[id]));
-    deviceType[id] = devicePrefs.getUChar(deviceRegistryKey('t', id).c_str(), DEVICE_SOURCE);
-    if (deviceType[id] != DEVICE_SOURCE && deviceType[id] != DEVICE_LOAD) deviceType[id] = DEVICE_SOURCE;
     deviceParent[id] = devicePrefs.getUChar(deviceRegistryKey('p', id).c_str(), 0);
     if (deviceParent[id] > MAX_NODES || deviceParent[id] == id) deviceParent[id] = 0;
   }
@@ -550,9 +545,7 @@ void handleApiDevices() {
     json += id;
     json += ",\"name\":";
     json += jsonQuoted(deviceName[id]);
-    json += ",\"type\":\"";
-    json += deviceType[id] == DEVICE_SOURCE ? "source" : "load";
-    json += "\",\"parent\":";
+    json += ",\"type\":\"node\",\"parent\":";
     json += deviceParent[id];
     json += '}';
     first = false;
@@ -628,16 +621,14 @@ void handleApiDevice() {
     }
   }
 
-  String type = server.hasArg("type") ? server.arg("type") : "source";
   int parent = server.hasArg("parent") ? server.arg("parent").toInt() : 0;
-  uint8_t typeValue;
-  if (type == "source") {
-    typeValue = DEVICE_SOURCE;
-    parent = 0;
-  } else if (type == "load") {
-    typeValue = DEVICE_LOAD;
-    if (parent < 1 || parent > MAX_NODES || parent == id || !deviceRegistered[parent]) {
-      server.send(400, "text/plain", "a load must have a different registered parent");
+  if (parent < 0 || parent > MAX_NODES) {
+    server.send(400, "text/plain", "parent must be zero or a registered node ID");
+    return;
+  }
+  if (parent != 0) {
+    if (parent == id || !deviceRegistered[parent]) {
+      server.send(400, "text/plain", "parent must be a different registered node");
       return;
     }
     int ancestor = parent;
@@ -652,13 +643,9 @@ void handleApiDevice() {
       server.send(409, "text/plain", "existing hierarchy contains a cycle");
       return;
     }
-  } else {
-    server.send(400, "text/plain", "type must be source or load");
-    return;
   }
 
   bool saved = devicePrefs.putString(deviceRegistryKey('n', id).c_str(), name) > 0;
-  saved = devicePrefs.putUChar(deviceRegistryKey('t', id).c_str(), typeValue) && saved;
   saved = devicePrefs.putUChar(deviceRegistryKey('p', id).c_str(), (uint8_t)parent) && saved;
   saved = devicePrefs.putBool(deviceRegistryKey('r', id).c_str(), true) && saved;
   if (!saved) {
@@ -666,7 +653,6 @@ void handleApiDevice() {
     return;
   }
   strlcpy(deviceName[id], name.c_str(), sizeof(deviceName[id]));
-  deviceType[id] = typeValue;
   deviceParent[id] = (uint8_t)parent;
   deviceRegistered[id] = true;
   server.send(200, "application/json", "{\"ok\":1}");
