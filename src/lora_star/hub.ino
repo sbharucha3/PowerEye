@@ -1,9 +1,10 @@
 // ============================================================================
-//  HUB: owns the network clock, polls every node each cycle, retries misses,
+//  HUB: owns the network clock, polls every node each cycle (healthy ones every Nth, see pollsched.h), retries misses,
 //       requests backfill, stores time-aligned history, serves the web page
 // ============================================================================
 
 NodeInfo nodes[MAX_NODES + 1];        // index = node id (0 unused)
+HubHold  holdState[MAX_NODES + 1];    // per-node reference ring + hold bookkeeping (seqtrack.h); radio loop only
 SemaphoreHandle_t nodesMutex;         // shared with the web task
 
 enum : uint8_t { H_IDLE, H_POLLING, H_WAIT };
@@ -18,7 +19,7 @@ uint16_t qHead = 0, qTail = 0;
 uint8_t  discoverNext = 1;
 
 // Stats for the current / last cycle
-uint16_t cPolled = 0, cAnswered = 0, cRetries = 0, cBackfilled = 0;
+uint16_t cPolled = 0, cAnswered = 0, cRetries = 0, cBackfilled = 0, cSkipped = 0;
 uint16_t lastPolled = 0, lastAnswered = 0, lastRetries = 0, lastCycleMs = 0;
 bool     csvOut = false;
 
@@ -197,30 +198,7 @@ void hubQueueCmd(uint8_t target, uint8_t cmd, int16_t arg) {
 
 uint16_t nodeBacklog(const NodeInfo& n) {
   if (!n.tracking) return 0;
-  uint16_t span = n.newestSeq - n.contig;
-  if (span >= 32768) return 0;
-  int have = __builtin_popcountll(n.mask);
-  return span > have ? span - have : 0;
-}
-
-// Record that a sample arrived. Returns false if the hub already had it.
-bool hubAccept(NodeInfo& n, uint16_t seq) {
-  uint16_t d = seq - n.contig;                 // 1 = the next sample expected
-  if (d == 0 || d >= 32768) return false;      // already have it (or older)
-  d -= 1;
-  if (d >= BACKFILL_WINDOW) {                  // too far ahead: give up on the oldest gaps
-    uint16_t shift = d - (BACKFILL_WINDOW - 1);
-    for (uint16_t i = 0; i < shift; i++) {
-      if (!(n.mask & 1ULL)) n.samplesLost++;
-      n.mask >>= 1;
-      n.contig++;
-    }
-    d = BACKFILL_WINDOW - 1;
-  }
-  if ((n.mask >> d) & 1ULL) return false;      // duplicate
-  n.mask |= (1ULL << d);
-  while (n.mask & 1ULL) { n.mask >>= 1; n.contig++; }
-  return true;
+  return n.sq.backlog(n.newestSeq);
 }
 
 // ---------------------------------------------------------------------------
@@ -231,13 +209,37 @@ void hubStartCycle(int64_t now) {
   if (nextCycleUs <= now) nextCycleUs = now + CYCLE_US;
 
   qHead = qTail = 0;
-  cPolled = cAnswered = cRetries = cBackfilled = 0;
+  cPolled = cAnswered = cRetries = cBackfilled = cSkipped = 0;
 
+  // Known nodes first. Priority polling: healthy, caught-up nodes only on their phase (see pollsched.h)
+  xSemaphoreTake(nodesMutex, portMAX_DELAY);
   for (int id = 1; id <= MAX_NODES; id++) {
-    nodes[id].triesThisCycle = 0;
-    nodes[id].answeredThisCycle = false;
-    if (nodes[id].seen) pollQueue[qTail++] = id;      // known nodes first
+    NodeInfo& n = nodes[id];
+    n.triesThisCycle = 0;
+    n.answeredThisCycle = false;
+    n.dueThisCycle = false;
+    if (!n.seen) continue;
+    PollSchedInput in;
+    in.healthyEvery    = POLL_HEALTHY_EVERY;
+    in.id              = (uint8_t)id;
+    in.cycle           = hubCycle;
+    in.tracking        = n.tracking;
+    in.failStreak      = n.failStreak;
+    in.backlog         = nodeBacklog(n);
+    in.status          = n.s.status;
+    in.statusChanged   = n.statusChanged;
+    in.cmdPending      = pendRepeats > 0 && (pendTarget == id || pendTarget == CMD_ALL);
+    in.cyclesSincePoll = (uint16_t)(hubCycle - n.lastPolledCycle);
+    if (pollDue(in)) {
+      n.dueThisCycle = true;
+      pollQueue[qTail++] = id;
+    } else {
+      n.skipped++;
+      cSkipped++;
+    }
   }
+  xSemaphoreGive(nodesMutex);
+  perfSkipped(cSkipped);
   // Probe a few unknown IDs so new nodes are found
   int added = 0;
   for (int k = 0; k < MAX_NODES && added < DISCOVERY_PER_CYCLE; k++) {
@@ -254,16 +256,17 @@ void hubEndCycle(bool outOfTime) {
   lastAnswered = cAnswered;
   lastRetries = cRetries;
   lastCycleMs = (uint16_t)((esp_timer_get_time() - cycleStartUs) / 1000);
+  perfCycle(lastCycleMs, outOfTime);
 
   xSemaphoreTake(nodesMutex, portMAX_DELAY);
   if (pendRepeats > 0) pendRepeats--;
   String missed;
-  int known = 0;
+  uint16_t knownScheduled = 0;                         // known nodes that were polled (not skipped) this cycle
   for (int id = 1; id <= MAX_NODES; id++) {
     NodeInfo& n = nodes[id];
     if (!n.seen) continue;
-    known++;
-    if (!n.answeredThisCycle) {
+    if (n.dueThisCycle) knownScheduled++;
+    if (pollMissed(n.dueThisCycle, n.answeredThisCycle)) {   // skipped nodes are not "missed"
       if (n.failStreak < 255) n.failStreak++;
       missed += ' ';
       missed += id;
@@ -273,26 +276,21 @@ void hubEndCycle(bool outOfTime) {
 
   // Contingency: if every known node goes quiet at once, the hub radio is the
   // likely culprit. Reset it.
-  if (known > 0 && cAnswered == 0) {
-    if (++silentCycles >= HUB_SILENT_CYCLES_REINIT) {
-      silentCycles = 0;
-      radioReinit("no node has answered for several cycles");
-    }
-  } else {
-    silentCycles = 0;
-  }
+  // (a cycle in which nothing was polled does not count)
+  bool reinit = silentCycleStep(silentCycles, knownScheduled, cAnswered, HUB_SILENT_CYCLES_REINIT);
 
-  Serial.printf("[HUB] cycle %u: %u/%d answered, %u retries, %u backfilled, %u ms%s%s%s\n",
-                hubCycle, cAnswered, known, cRetries, cBackfilled, lastCycleMs,
+  char skipTxt[24] = "";
+  if (cSkipped > 0) snprintf(skipTxt, sizeof(skipTxt), " | skipped %u", cSkipped);
+  Serial.printf("[HUB] cycle %u: %u/%d answered, %u retries, %u backfilled, %u ms%s%s%s%s\n",
+                hubCycle, cAnswered, (int)knownScheduled, cRetries, cBackfilled, lastCycleMs,   // K = known nodes polled this cycle
                 missed.length() ? " | missed:" : "", missed.c_str(),
-                outOfTime ? " | RAN OUT OF TIME" : "");
+                outOfTime ? " | RAN OUT OF TIME" : "", skipTxt);
+  if (reinit) radioReinit("no node has answered for several cycles");
 }
 
 void hubSendPoll(uint8_t id) {
   NodeInfo& n = nodes[id];
-  Poll p = {};
-  p.type  = PKT_POLL;
-  p.net   = NET_ID;
+  PollMsg p;
   p.id    = id;
   p.cycle = hubCycle;
 
@@ -300,9 +298,11 @@ void hubSendPoll(uint8_t id) {
   if (!n.tracking) {
     p.flags |= POLL_FLAG_FRESH;
   } else {
-    p.haveSeq  = n.contig;
-    p.haveMask = n.mask;
+    p.haveSeq  = n.sq.contig;
+    p.haveMask = n.sq.mask;
   }
+  // HOLD_OK only when the hub has no gaps and knows the value and time of its contig sample
+  if (holdState[id].armPoll(n.sq, n.tracking)) p.flags |= POLL_FLAG_HOLD_OK;
   if (pendRepeats > 0 && (pendTarget == id || pendTarget == CMD_ALL)) {
     p.cmd    = pendCmd;
     p.cmdSeq = cmdSeqCounter;
@@ -310,13 +310,15 @@ void hubSendPoll(uint8_t id) {
   }
   if (n.triesThisCycle == 0) cPolled++;
   else                       cRetries++;
+  n.lastPolledCycle = hubCycle;
   n.triesThisCycle++;
   n.polls++;
   xSemaphoreGive(nodesMutex);
 
   curTarget = id;
   p.netMs = netNow();                  // stamp the clock as late as possible
-  radioTx(&p, sizeof(p));
+  uint8_t pkt[POLL_MAX_BYTES];
+  radioTx(pkt, encodePoll(p, pkt));
   waitUntilUs = esp_timer_get_time() + replyTimeoutUs;
   hState = H_WAIT;
 }
@@ -360,13 +362,9 @@ void hubLoop() {
 }
 
 void hubOnPacket(const uint8_t* buf, int len, float rssi, float snr, int64_t rxUs) {
-  if (len < (int)sizeof(ReplyHeader) || len > (int)sizeof(Reply)) return;
-  Reply r = {};
-  memcpy(&r, buf, len);
-  ReplyHeader h = r.h;
-  if (h.type != PKT_REPLY || h.net != NET_ID) return;
-  if (h.id < 1 || h.id > MAX_NODES || h.count > MAX_PER_REPLY) return;
-  if (len != (int)(sizeof(ReplyHeader) + h.count * sizeof(WireSample))) return;
+  ReplyMsg h;
+  if (len <= 0 || !decodeReply(buf, (size_t)len, h)) return;
+  if (h.id < 1 || h.id > MAX_NODES) return;
 
   // The node measured each sample's age just before replying. Work back to
   // the moment it was taken, then snap it to the shared sampling grid.
@@ -374,7 +372,7 @@ void hubOnPacket(const uint8_t* buf, int len, float rssi, float snr, int64_t rxU
                           - (int64_t)(radio.getTimeOnAir(len) / 1000);
 
   uint32_t   nowMs = millis();
-  WireSample outS[MAX_PER_REPLY];
+  ReplySample outS[MAX_PER_REPLY];
   int64_t    outT[MAX_PER_REPLY];
   bool       outBf[MAX_PER_REPLY];
   int        nOut = 0;
@@ -383,7 +381,9 @@ void hubOnPacket(const uint8_t* buf, int len, float rssi, float snr, int64_t rxU
   NodeInfo& n = nodes[h.id];
   if (!n.seen) {                       // first contact: start link stats from here
     n.polls = 1; n.replies = 0;
-    n.samplesRx = n.samplesLost = n.backfilled = 0;
+    n.samplesRx = n.sq.lost = n.backfilled = 0;
+    n.held = n.holdRejected = 0;
+    n.skipped = 0; n.statusChanged = false;
   }
   n.seen = true;
   n.lastSeenMs = nowMs;
@@ -403,28 +403,57 @@ void hubOnPacket(const uint8_t* buf, int len, float rssi, float snr, int64_t rxU
     if (back == 0) back = 1;
     n.tracking = true;                         // ...also pull the last ~3 min the node has
     n.bootId   = h.bootId;
-    n.contig   = h.newestSeq - back;
-    n.mask     = 0;
+    n.sq.contig = h.newestSeq - back;
+    n.sq.mask   = 0;
+    holdState[h.id].reset();                   // old reference samples belong to the previous history
   }
   n.newestSeq = h.newestSeq;
+  const uint8_t prevStatus = n.s.status;
+
+  // Hold part first (samples contig+1..contig+k have the reference's values), then the regular samples
+  uint16_t holdFirst = 0;
+  uint8_t  holdN = 0;
+  int64_t  holdT0 = 0;
+  SensorData holdD = {};
+  if (h.holdLen) {
+    bool timely = hState == H_WAIT && h.id == curTarget;     // answers the poll in flight, not a stale one
+    holdN = holdState[h.id].acceptHold(n.sq, h.newestSeq, h.holdLen, timely, holdFirst, holdT0, holdD);
+    if (holdN) {
+      n.samplesRx += holdN;
+      n.held += holdN;
+      uint16_t lastHeld = holdFirst + holdN - 1;
+      if (lastHeld == h.newestSeq) {           // the newest sample was held: it is the live value
+        int64_t tLast = holdTime(holdT0, holdN);
+        n.s = holdD; n.latestSampleNet = tLast; perfLatency(netFromUs(rxUs) - tLast);
+      }
+    } else {
+      n.holdRejected++;
+    }
+  }
 
   for (int i = 0; i < h.count; i++) {
-    WireSample w = r.smp[i];
-    if (!hubAccept(n, w.seq)) continue;
-    int64_t tNet = replyStartNet - (int64_t)w.ageMs;
-    int64_t grid = (int64_t)slotOf(tNet) * SAMPLE_MS;
-    if (llabs(tNet - grid) < 250) tNet = grid;   // synced nodes land exactly on the grid
+    const ReplySample& w = h.smp[i];
+    int64_t tNet = snapGrid(replyStartNet - (int64_t)w.ageMs);   // synced nodes land exactly on the grid
+    if (!holdState[h.id].acceptSample(n.sq, w.seq, tNet, w.d)) continue;
     n.samplesRx++;
     bool bf = (w.seq != h.newestSeq);
     if (bf) { n.backfilled++; cBackfilled++; }
-    else    { n.s = w.d; n.latestSampleNet = tNet; }
+    else    { n.s = w.d; n.latestSampleNet = tNet; perfLatency(netFromUs(rxUs) - tNet); }
     outS[nOut] = w;
     outT[nOut] = tNet;
     outBf[nOut] = bf;
     nOut++;
   }
+  // Status changed in this reply (newest or any received sample; held samples share the reference's status)
+  n.statusChanged = n.s.status != prevStatus;
+  for (int i = 0; i < nOut; i++)
+    if (outS[i].d.status != prevStatus) n.statusChanged = true;
   xSemaphoreGive(nodesMutex);
 
+  for (uint16_t i = 1; i <= holdN; i++) {
+    histPut(h.id, holdTime(holdT0, i), holdD);
+    if ((i & 63) == 0) esp_task_wdt_reset();
+  }
   for (int i = 0; i < nOut; i++) histPut(h.id, outT[i], outS[i].d);
 
   if (hState == H_WAIT && h.id == curTarget) {
@@ -435,8 +464,17 @@ void hubOnPacket(const uint8_t* buf, int len, float rssi, float snr, int64_t rxU
 
   if (csvOut) {
     char ts[32];
+    // backfill column: 0 = live, 1 = backfill, 2 = held (same values as the reference sample)
+    for (uint16_t i = 1; i <= holdN; i++) {
+      fmtTime(holdTime(holdT0, i), ts, sizeof(ts));
+      Serial.printf("CSV,%s,%u,%u,%.2f,%.2f,%.1f,%.2f,%u,%d,%.1f,%.1f\n",
+                    ts, h.id, (uint16_t)(holdFirst + i - 1),
+                    holdD.voltage_cV / 100.0, holdD.current_cA / 100.0, holdD.power_dW / 10.0,
+                    holdD.temp_cC / 100.0, holdD.status, 2, rssi, snr);
+      if ((i & 31) == 0) esp_task_wdt_reset();
+    }
     for (int i = 0; i < nOut; i++) {
-      const WireSample& w = outS[i];
+      const ReplySample& w = outS[i];
       fmtTime(outT[i], ts, sizeof(ts));
       Serial.printf("CSV,%s,%u,%u,%.2f,%.2f,%.1f,%.2f,%u,%d,%.1f,%.1f\n",
                     ts, h.id, w.seq,
@@ -447,20 +485,20 @@ void hubOnPacket(const uint8_t* buf, int len, float rssi, float snr, int64_t rxU
 }
 
 void hubPrintTable() {
-  Serial.println("\n ID  seen(s)      V       A         W       C    RSSI   SNR  nodeRSSI   link    data  backlog");
+  Serial.println("\n ID  seen(s)      V       A         W       C    RSSI   SNR  nodeRSSI   link    data  backlog    held skipped");
   int count = 0;
   for (int id = 1; id <= MAX_NODES; id++) {
     NodeInfo& n = nodes[id];
     if (!n.seen) continue;
     count++;
-    unsigned long tot = n.samplesRx + n.samplesLost;
-    Serial.printf("%3d %8.1f %7.2f %7.2f %9.1f %7.2f %7.1f %5.1f %9d %6.1f%% %6.1f%% %7u\n",
+    unsigned long tot = n.samplesRx + n.sq.lost;
+    Serial.printf("%3d %8.1f %7.2f %7.2f %9.1f %7.2f %7.1f %5.1f %9d %6.1f%% %6.1f%% %7u %7lu %7lu\n",
                   id, (millis() - n.lastSeenMs) / 1000.0,
                   n.s.voltage_cV / 100.0, n.s.current_cA / 100.0, n.s.power_dW / 10.0, n.s.temp_cC / 100.0,
                   n.rssi, n.snr, n.nodeRssi,
                   n.polls ? 100.0 * n.replies / n.polls : 0.0,
                   tot ? 100.0 * n.samplesRx / tot : 0.0,
-                  nodeBacklog(n));
+                  nodeBacklog(n), (unsigned long)n.held, (unsigned long)n.skipped);
   }
   if (!count) Serial.println("  (no nodes heard yet)");
 }
@@ -519,8 +557,8 @@ void handleApiNodes() {
 
   unsigned long now = millis();
   String j;
-  j.reserve(400 + MAX_NODES * 220);
-  char buf[320];
+  j.reserve(400 + MAX_NODES * 260);
+  char buf[448];
   snprintf(buf, sizeof(buf),
            "{\"cycle\":%u,\"polled\":%u,\"answered\":%u,\"retries\":%u,\"ms\":%u,\"timeout\":%d,"
            "\"sample\":%d,\"clock\":\"%s\",\"hubChip\":%.0f,\"hubHot\":%s,\"hubRadioResets\":%u,\"nodes\":[",
@@ -535,13 +573,14 @@ void handleApiNodes() {
              "%s{\"id\":%d,\"age\":%.1f,\"v\":%.2f,\"a\":%.2f,\"w\":%.1f,\"t\":%.2f,\"st\":%u,"
              "\"rssi\":%.1f,\"snr\":%.1f,\"nrssi\":%d,\"nsnr\":%.1f,"
              "\"polls\":%lu,\"replies\":%lu,\"rx\":%lu,\"lost\":%lu,\"backfilled\":%lu,"
-             "\"backlog\":%u,\"buffered\":%u,\"chip\":%d,\"resets\":%u}",
+             "\"backlog\":%u,\"buffered\":%u,\"chip\":%d,\"resets\":%u,\"held\":%lu,\"holdrej\":%lu,\"skipped\":%lu}",
              first ? "" : ",", id, (now - n.lastSeenMs) / 1000.0,
              n.s.voltage_cV / 100.0, n.s.current_cA / 100.0, n.s.power_dW / 10.0, n.s.temp_cC / 100.0,
              n.s.status, n.rssi, n.snr, n.nodeRssi, n.nodeSnr,
              (unsigned long)n.polls, (unsigned long)n.replies,
-             (unsigned long)n.samplesRx, (unsigned long)n.samplesLost, (unsigned long)n.backfilled,
-             nodeBacklog(n), n.buffered, n.chipTempC, n.radioResets);
+             (unsigned long)n.samplesRx, (unsigned long)n.sq.lost, (unsigned long)n.backfilled,
+             nodeBacklog(n), n.buffered, n.chipTempC, n.radioResets,
+             (unsigned long)n.held, (unsigned long)n.holdRejected, (unsigned long)n.skipped);
     j += buf;
     first = false;
   }
@@ -638,6 +677,8 @@ void handleHistoryCsv() {
 // Response: {"boot","real","off","step","oldest","newest","next","rewind",
 //            "rows":[[slot,[id,cV,cA,dW,cC,status, id,...]],...]}
 #define SYNC_SCAN_SLOTS 200
+// Slots the page re-reads on every sync: backfill reaches BACKFILL_WINDOW back, a hold run up to 255 back
+#define SYNC_REWIND ((HOLD_ENABLE ? 255 : BACKFILL_WINDOW) + 4)
 void handleApiSync() {
   uint32_t from = server.hasArg("from") ? (uint32_t)strtoul(server.arg("from").c_str(), nullptr, 10) : 0;
   uint32_t newest = histNewest;
@@ -657,7 +698,7 @@ void handleApiSync() {
            "\"next\":%lu,\"rewind\":%d,\"rows\":[",
            (unsigned long)hubBootId, clockSource ? "true" : "false", (long long)epochOffsetMs,
            SAMPLE_MS, (unsigned long)oldest, (unsigned long)(any ? newest : 0),
-           (unsigned long)next, BACKFILL_WINDOW + 4);
+           (unsigned long)next, SYNC_REWIND);
   server.sendContent(buf);
 
   bool firstRow = true;
@@ -701,14 +742,16 @@ void handleApiCmd() {
 
 void webTask(void* param) {
   for (;;) {
+    int64_t tPerf = esp_timer_get_time();
     server.handleClient();
+    perfWebAdd(tPerf);
     vTaskDelay(2 / portTICK_PERIOD_MS);
   }
 }
 
 void hubSetup() {
   nodesMutex = xSemaphoreCreateMutex();
-  memset(nodes, 0, sizeof(nodes));
+  memset((void*)nodes, 0, sizeof(nodes));
   hubBootId = esp_random();
   histInit();
 
@@ -741,7 +784,7 @@ void hubSetup() {
   server.on("/api/sync", handleApiSync);
   server.on("/history.csv", handleHistoryCsv);
   server.begin();
-  xTaskCreatePinnedToCore(webTask, "web", 8192, NULL, 1, NULL, 0);
+  xTaskCreatePinnedToCore(webTask, "web", 8192, NULL, 1, &perfWebTaskH, 0);
 
   nextCycleUs = esp_timer_get_time() + 500000;   // first cycle in 0.5 s
   Serial.printf("Reply timeout %.1f ms. HUB running. Open the web page to set the clock.\n",

@@ -38,6 +38,9 @@
 #include "esp_system.h"
 #include "config.h"
 #include "protocol.h"
+#include "codec.h"
+#include "pollsched.h"  // priority polling decisions (pure logic, unit-tested)
+#include "nodesel.h"   // hold + reply selection (pure logic, unit-tested)
 #include "web_page.h"
 
 SX1262 radio = new Module(LORA_NSS, LORA_DIO1, LORA_RST, LORA_BUSY, SPI);
@@ -53,6 +56,9 @@ void IRAM_ATTR onDio1() {
 
 bool    isHub  = false;
 uint8_t nodeId = 0;
+
+#define PERF_LORA_STAR
+#include "perf.h"       // instrumentation only (PERF line, see README)
 unsigned long ledOffAt = 0;
 
 // Timing, computed from the real airtime at boot
@@ -98,6 +104,13 @@ bool radioTx(const void* buf, size_t len) {
   int st = radio.transmit((uint8_t*)buf, len);
   irqFlag = false;                 // ignore the TX-done interrupt
   radio.startReceive();
+  if (st == RADIOLIB_ERR_NONE) {
+    perfRadio.txPkts++;
+    perfRadio.txBytes += len;
+    perfRadio.txAirUs += (uint64_t)radio.getTimeOnAir(len);
+  } else {
+    perfRadio.txErr++;
+  }
   if (st != RADIOLIB_ERR_NONE) {
     Serial.printf("[TX] error %d\n", st);
     if (++consecutiveFails >= RADIO_TX_FAILS_REINIT) {
@@ -134,6 +147,7 @@ void printResetReason() {
 int radioRead(uint8_t* buf, size_t maxLen, float& rssi, float& snr) {
   size_t len = radio.getPacketLength();
   if (len == 0 || len > maxLen) {
+    perfRadio.rxBad++;
     radio.startReceive();
     return -1;
   }
@@ -141,15 +155,18 @@ int radioRead(uint8_t* buf, size_t maxLen, float& rssi, float& snr) {
   rssi = radio.getRSSI();
   snr  = radio.getSNR();
   radio.startReceive();
-  if (st != RADIOLIB_ERR_NONE) return -1;
+  if (st != RADIOLIB_ERR_NONE) { perfRadio.rxBad++; return -1; }
+  perfRadio.rxPkts++;
+  perfRadio.rxBytes += len;
+  perfRadio.rxAirUs += (uint64_t)radio.getTimeOnAir(len);
   return (int)len;
 }
 
 // ---------------------------------------------------------------------------
 void computeTiming() {
-  pollToaUs     = (unsigned long)radio.getTimeOnAir(sizeof(Poll));
-  reply1ToaUs   = (unsigned long)radio.getTimeOnAir(sizeof(ReplyHeader) + sizeof(WireSample));
-  replyMaxToaUs = (unsigned long)radio.getTimeOnAir(sizeof(ReplyHeader) + MAX_PER_REPLY * sizeof(WireSample));
+  pollToaUs     = (unsigned long)radio.getTimeOnAir(POLL_MAX_BYTES);
+  reply1ToaUs   = (unsigned long)radio.getTimeOnAir(REPLY_HDR_BYTES + SAMPLE_BYTES);
+  replyMaxToaUs = (unsigned long)radio.getTimeOnAir(REPLY_MAX_BYTES);
   replyTimeoutUs   = replyMaxToaUs + (NODE_REPLY_DELAY_MS + REPLY_TIMEOUT_MARGIN_MS) * 1000UL;
   perNodeWorstUs   = pollToaUs + replyTimeoutUs + 2000;
   perNodeTypicalUs = pollToaUs + reply1ToaUs + (NODE_REPLY_DELAY_MS + 3) * 1000UL;
@@ -180,6 +197,7 @@ void printConfig() {
 
 void printHelp() {
   Serial.println("\nSetup : role hub | role node | id <1-50> | show | reboot | help");
+  Serial.println("Perf  : perf (print now) | perf on | perf off  (PERF line every 10 s)");
   if (isHub) Serial.println("Hub   : table | csv | cmd <id|all> identify | cmd <id|all> reboot");
   else       Serial.println("Node  : stats | v (toggle verbose) | dump (print stored history)");
 }
@@ -205,6 +223,11 @@ void processLine(String& line) {
     ESP.restart();
   } else if (line == "help" || line == "?") {
     printHelp();
+  } else if (line == "perf") {
+    perfEmit(isHub ? "hub" : "node", isHub ? 0 : nodeId, true, isHub);
+  } else if (line == "perf on" || line == "perf off") {
+    perfEnabled = (line == "perf on");
+    Serial.printf("PERF line %s\n", perfEnabled ? "ON (every 10 s)" : "OFF");
   } else if (isHub ? hubCommand(line) : nodeCommand(line)) {
     // handled
   } else {
@@ -267,9 +290,11 @@ void setup() {
   chipTempC = temperatureRead();
   printHelp();
   watchdogStart();
+  perfWinStartUs = esp_timer_get_time();
 }
 
 void loop() {
+  perfLoopBegin();
   esp_task_wdt_reset();
 
   static unsigned long lastTempMs = 0;
@@ -281,7 +306,7 @@ void loop() {
   if (irqFlag) {
     int64_t rxUs = irqTimeUs;
     irqFlag = false;
-    uint8_t buf[sizeof(Reply) + 8];
+    uint8_t buf[POLL_MAX_BYTES > REPLY_MAX_BYTES ? POLL_MAX_BYTES : REPLY_MAX_BYTES];
     float rssi = 0, snr = 0;
     int len = radioRead(buf, sizeof(buf), rssi, snr);
     if (len > 0) {
@@ -299,6 +324,9 @@ void loop() {
     digitalWrite(LED_PIN, HIGH);
     ledOffAt = 0;
   }
+
+  perfLoopEnd();
+  if (perfDue()) perfEmit(isHub ? "hub" : "node", isHub ? 0 : nodeId, true, isHub);
 
   // Let the CPU idle between checks instead of spinning flat out (big heat
   // saver). Radio packets wait in the SX1262's buffer, so 1 ms costs nothing.

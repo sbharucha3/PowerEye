@@ -61,8 +61,8 @@ saved ID (for example, `NODE 1`) so boards can be identified at a glance.
 | Any | `role hub` / `role node` | Set the role (board reboots) |
 | Any | `id <1-50>` | Set the node ID |
 | Any | `show`, `help`, `reboot` | Show config, list commands, reboot |
-| Hub | `table` | Table of every node |
-| Hub | `csv` | Toggle streaming every sample as CSV |
+| Hub | `table` | Table of every node (last columns: `held`, `skipped` = cycles skipped by priority polling) |
+| Hub | `csv` | Toggle streaming every sample as CSV: `CSV,time,id,seq,V,A,W,C,status,backfill,rssi,snr`. `backfill` is 0 = live, 1 = backfill, 2 = held (unchanged, see Send-on-delta) |
 | Hub | `cmd <id\|all> identify` | Blink a node's LED for 5 s |
 | Hub | `cmd <id\|all> reboot` | Reboot a node remotely |
 | Node | `stats` | Link and buffer stats |
@@ -110,6 +110,8 @@ Every 5 s cycle:
 - **Discovery.** Each cycle the hub also tries 4 unused IDs, so new nodes join automatically.
 - **Shared clock.** Every poll carries the hub's clock, and nodes sync to within a few ms. All nodes sample on the same 3 s grid, so timestamps match exactly across nodes.
 - **Node logging and backfill.** Each node keeps 1 h of samples in RAM. Each poll tells the node what the hub already has, and the reply carries the newest sample plus the oldest missing ones. Gaps of up to ~3 min (64 samples) are recovered automatically, and the full hour is available via `dump`.
+- **Send-on-delta (hold runs).** When a node's values have not changed it does not repeat them: if the hub's poll carries `POLL_FLAG_HOLD_OK` (hub has no gaps and knows the value and time of its newest contiguous sample R), the reply is a `0xD4` packet with a 1-byte "samples R+1..R+k hold the same values as R" marker (k up to 255, so a 64-sample constant backlog is recovered in one reply instead of ~22). Held means: identical `status`, voltage/current/whole-degree temperature within `HOLD_DV_CV` / `HOLD_DI_CA` / `HOLD_DT_C` of R (always compared with R, never chained), and sampled on time (a clock realign ends the run). The hub fills history, charts and CSV with R's values at the grid times, so there are no gaps; `table` and `/api/nodes` show a `held` count. `HOLD_DV_CV`/`HOLD_DI_CA`/`HOLD_DT_C` = 0 gives exact repeats only; `HOLD_ENABLE 0` restores the previous behaviour. Same setting on hub and nodes.
+- **Priority polling.** To save airtime, a healthy node is polled only every `POLL_HEALTHY_EVERY`-th cycle (default 2; 1 = every node every cycle, the old behaviour). Healthy means: tracked by the hub, answered its last poll, no backlog, latest status exactly "good" (bit0 only; bad, trip, no-input or unknown are never healthy), status unchanged in its last reply, and no command pending for it. Healthy nodes are polled on their own phase, `(cycle + id) % POLL_HEALTHY_EVERY == 0`, so they spread over the cycles instead of all landing in one; a node not polled for `POLL_HEALTHY_EVERY` cycles is polled regardless. Every other known node is polled every cycle, with the usual same-cycle retries; discovery probing is unchanged. Skipped nodes are not counted as missed (no `failStreak`, no `missed:` entry, and a cycle with no polls does not count toward the hub radio reset). The decision is the pure function `pollDue()` in `pollsched.h`. Cost: a healthy node's newest sample reaches the hub up to `POLL_HEALTHY_EVERY` cycles late (the samples themselves are not lost: each poll brings back everything since the last one). The build checks that one reply can carry the samples of a skip interval (`MAX_PER_REPLY * SAMPLE_MS > POLL_HEALTHY_EVERY * CYCLE_MS`) and that the node's "not polled" / link / radio-reset timers (`NODE_LINK_MS`, `NODE_SILENT_MS_REINIT`) leave room for the longer interval. `table` and `/api/nodes` show a per-node `skipped` count, and the `[HUB] cycle` log line ends with ` | skipped N` when N > 0 (hub `PERF` has `skip_n`). In that line, `A/K answered` counts only the K known nodes polled that cycle, so skipped nodes don't look like misses (with `POLL_HEALTHY_EVERY 1`, K is every known node, as before).
 - **Hub history.** About 8 h for all nodes in PSRAM, served to the phone and exportable at `/history.csv`.
 - **Self-recovery.**
   - A watchdog reboots the board if the code hangs for 10 s.
@@ -126,9 +128,13 @@ Every 5 s cycle:
 | File | Contents |
 |---|---|
 | `config.h` | **All tunable settings:** pins, radio, timing, buffer sizes, Wi-Fi, power, recovery |
-| `protocol.h` | Packet formats and data structures (`SensorData` is where sensor fields live) |
+| `protocol.h` | Packet types, flags and data structures |
+| `sample.h` | `SensorData` (where sensor fields live) and the node's `Stored` entry |
+| `codec.h` | Over-the-air wire format (poll, reply, hold reply) |
+| `seqtrack.h`, `hold.h`, `nodesel.h`, `pollsched.h` | Pure logic (hub sequence window and hold bookkeeping; node hold runs and reply selection; priority polling decision and end-of-cycle accounting), unit-tested natively with `pio test -e native` |
 | `lora_star.ino` | Shared setup and loop, radio helpers, Serial commands, watchdog |
 | `hub.ino` | Polling state machine, backfill tracking, clock, history, web API, Wi-Fi |
+| `perf.h` | Performance instrumentation (the `PERF` line, see below). Observational only |
 | `node.ino` | Sampling, ring buffer, poll replies, **`readSensors()`** |
 | `web_page.h` | The web page (HTML/JS, self-contained, no internet needed) |
 
@@ -146,6 +152,7 @@ Every 5 s cycle:
 | `MAX_NODES` | 50 | More nodes need more of each cycle |
 | `CYCLE_MS` | 5000 | Longer leaves room for more nodes or slower radio settings |
 | `SAMPLE_MS` | 3000 | Faster sampling needs a higher `MAX_PER_REPLY` (the build checks this) |
+| `POLL_HEALTHY_EVERY` | 2 | Healthy nodes are polled every Nth cycle (1 = all, every cycle). Saves airtime; their newest sample is up to N cycles old at the hub. The build checks it against `MAX_PER_REPLY` and the node timers |
 | `MAX_TRIES` | 3 | Retries per node per cycle |
 | `BUFFER_SAMPLES` | 1200 | Node history (1 h at 3 s) |
 | `HISTORY_SLOTS` | 9600 | Hub history (8 h at 3 s, ~5.8 MB PSRAM) |
@@ -175,6 +182,34 @@ Every 5 s cycle:
 | Many nodes miss in the same cycle | Interference or the hub. Check hub radio resets on the page. |
 | `Radio init failed` | Module seating, pin defines |
 | `brownout` on boot | Power supply or cable too weak for 22 dBm TX |
+
+---
+
+## Performance monitoring
+
+Every 10 s, and whenever you type `perf`, each board prints one line starting with `PERF,` made of `key=value` pairs (integers unless noted; keys that do not apply to the role/build are omitted). `perf off` / `perf on` stop/restart the periodic print (default on). Counters cover the window since the previous PERF line and reset after each print (`win_ms` is the real length); `heap_min` and the `stk_*` marks are lifetime. Times are wall-clock, so they include preemption by other tasks and interrupts.
+
+Example (made-up values, hub):
+`PERF,role=hub,id=0,up_s=812,win_ms=10001,loop_busy_pct=3.2,loop_max_us=18400,loop_cpu_pct=2.2,web_busy_pct=0.4,web_max_us=21000,heap=152340,heap_min=140112,heap_blk=110580,psram=7890123,stk_loop=5120,stk_web=4980,tx_pkts=2,tx_bytes=18,tx_air_ms=102,tx_err=0,rx_pkts=2,rx_bytes=40,rx_air_ms=150,rx_bad=0,lat_n=2,lat_avg_ms=640,lat_max_ms=655,cyc_n=2,cyc_avg_ms=330,cyc_max_ms=341,ooT=0,skip_n=1`
+
+| Keys | Meaning |
+|---|---|
+| `role` (hub/node/standalone), `id`, `up_s`, `win_ms` | Identity, uptime, window length |
+| `loop_busy_pct`, `loop_max_us` | Time in `loop()` excluding the trailing `delay(1)`; worst single pass |
+| `loop_cpu_pct` | `loop_busy_pct` minus the time `radio.transmit()` blocks for the TX airtime (lora_star only): the real CPU share |
+| `sense_busy_pct`, `sense_max_us` | Sense task (core 0) time awake (from a DRDY/timeout wake to waiting again); worst stretch (the end-of-window RMS + LEDs + OLED counts as one) |
+| `adc_drdy`, `adc_frames`, `adc_miss` | DRDY interrupts, frames actually read, `max(0, drdy - frames)` (samples lost while the task was busy) |
+| `rms_us_max`, `oled_us_max`, `led_us_max` | Worst window RMS compute, `drawRows()`, `ledTick()` |
+| `web_busy_pct`, `web_max_us` | Hub only: time inside `server.handleClient()` |
+| `heap`, `heap_min`, `heap_blk`, `psram` | Free heap, lowest free heap ever, largest free 8-bit block, free PSRAM (if present) |
+| `stk_loop`, `stk_sense`, `stk_web` | Minimum free stack ever, in bytes (ESP-IDF FreeRTOS `uxTaskGetStackHighWaterMark` already returns bytes) |
+| `tx_pkts`, `tx_bytes`, `tx_air_ms`, `tx_err` | Successful transmits, bytes, sum of `getTimeOnAir()`, failed transmits |
+| `rx_pkts`, `rx_bytes`, `rx_air_ms`, `rx_bad` | Packets read, bytes, airtime, reads that failed/bad CRC (`radioRead` returned -1) |
+| `lat_n`, `lat_avg_ms`, `lat_max_ms` | Hub only: delivery latency of the newest (non-backfill) sample of each reply = network time at reception minus the sample's reconstructed timestamp |
+| `cyc_n`, `cyc_avg_ms`, `cyc_max_ms`, `ooT` | Hub only: polling cycles ended, their durations, how many ended "out of time" |
+| `skip_n` | Hub only: node polls skipped by priority polling in the window |
+
+`node_standalone` prints the sense-side subset (`role=standalone`).
 
 ---
 

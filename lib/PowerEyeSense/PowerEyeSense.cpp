@@ -3,6 +3,7 @@
 #include <Wire.h>
 #include <U8g2lib.h>
 #include <math.h>
+#include "esp_timer.h"
 
 namespace pe {
 namespace {
@@ -45,7 +46,40 @@ bool started = false;
 uint8_t displayNodeId = 0;
 bool showNodeLabel = false;
 
+// ---------- perf counters (see perfSnapshot) ----------
+portMUX_TYPE perfMux = portMUX_INITIALIZER_UNLOCKED;
+struct PerfAcc { uint64_t busyUs; uint32_t maxUs, rmsMaxUs, oledMaxUs, ledMaxUs; } perfAcc = {};
+volatile uint32_t perfDrdy = 0;     // written only by the DRDY ISR
+volatile uint32_t perfFrames = 0;   // written only by the sense task
+uint32_t perfDrdyBase = 0, perfFramesBase = 0;   // touched only by perfSnapshot()
+
+// Busy time is summed locally in the sense task and published every 64 stretches, so the
+// per-frame cost is two timer reads instead of a cross-core lock 4000 times a second.
+uint64_t perfLocBusyUs = 0;   // sense task only
+uint32_t perfLocMaxUs = 0;
+uint8_t  perfLocN = 0;
+inline void perfFlushBusy() {
+  portENTER_CRITICAL(&perfMux);
+  perfAcc.busyUs += perfLocBusyUs;
+  if (perfLocMaxUs > perfAcc.maxUs) perfAcc.maxUs = perfLocMaxUs;
+  portEXIT_CRITICAL(&perfMux);
+  perfLocBusyUs = 0; perfLocMaxUs = 0; perfLocN = 0;
+}
+inline void perfAddBusy(int64_t t0, bool flushNow = false) {
+  uint32_t d = (uint32_t)(esp_timer_get_time() - t0);
+  perfLocBusyUs += d;
+  if (d > perfLocMaxUs) perfLocMaxUs = d;
+  if (flushNow || ++perfLocN >= 64) perfFlushBusy();
+}
+inline void perfMaxOf(uint32_t PerfAcc::*field, int64_t t0) {
+  uint32_t d = (uint32_t)(esp_timer_get_time() - t0);
+  portENTER_CRITICAL(&perfMux);
+  if (d > perfAcc.*field) perfAcc.*field = d;
+  portEXIT_CRITICAL(&perfMux);
+}
+
 void IRAM_ATTR onDrdy() {
+  perfDrdy = perfDrdy + 1;
   BaseType_t hp = pdFALSE;
   if (taskH) vTaskNotifyGiveFromISR(taskH, &hp);
   if (hp) portYIELD_FROM_ISR();
@@ -98,6 +132,7 @@ void setLed(bool led2, bool r, bool g) {
 
 // Called often from the sample loop; only touches the bus when a LED actually changes.
 void ledTick(SigState s, bool fault) {
+  int64_t tPerf = esp_timer_get_time();
   uint32_t t = millis();
   bool phase = (t / 125) & 1;          // trip/fault alternate every 125 ms (8 Hz)
   // LED 1: signal state. off = no input, green = good, red = bad, alternating red/green = trip or ADC fault
@@ -112,6 +147,7 @@ void ledTick(SigState s, bool fault) {
     case LINK_FAULT:  setLed(true, true, false); break;
     default:          setLed(true, false, true); break;   // LINK_NONE (standalone): steady green = powered
   }
+  perfMaxOf(&PerfAcc::ledMaxUs, tPerf);
 }
 
 // ---------- ADS131M02 / LTC6903 ----------
@@ -253,7 +289,7 @@ void senseTask(void *) {
   for (;;) {
     if (!adcOk) {                                   // retry every 2 s, show the fault meanwhile
       cur.adcOk = false; cur.state = SIG_NO_INPUT;
-      drawRows(cur, true);
+      { int64_t tOled = esp_timer_get_time(); drawRows(cur, true); perfMaxOf(&PerfAcc::oledMaxUs, tOled); }
       for (int i = 0; i < 20; i++) { ledTick(SIG_NO_INPUT, true); vTaskDelay(pdMS_TO_TICKS(100)); }
       adcOk = adcInit();
       continue;
@@ -263,21 +299,28 @@ void senseTask(void *) {
     int n = 0, misses = 0;
     uint8_t rx[12];
     while (n < N_SAMPLES) {
-      if (!ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(30))) {
+      bool woke = ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(30));
+      int64_t tWake = esp_timer_get_time();
+      if (!woke) {
         ledTick(cur.state, false);
-        if (++misses > 5) { adcOk = false; break; }
+        bool giveUp = (++misses > 5);
+        perfAddBusy(tWake, true);
+        if (giveUp) { adcOk = false; break; }
         continue;
       }
       adcFrame(0x0000, rx);
+      perfFrames = perfFrames + 1;
       int32_t c0 = s24(rx + 3), c1 = s24(rx + 6);
       s0 += c0; q0 += (double)c0 * c0; s1 += c1; q1 += (double)c1 * c1;
       if (c0 < mn0) mn0 = c0; if (c0 > mx0) mx0 = c0;
       if (c1 < mn1) mn1 = c1; if (c1 > mx1) mx1 = c1;
       n++;
       if ((n & 63) == 0) ledTick(cur.state, false);
+      perfAddBusy(tWake);
     }
     if (n < N_SAMPLES) continue;
 
+    int64_t tFin = esp_timer_get_time();   // window-finish stretch: RMS + LEDs + OLED
     double m0 = s0 / n;
     double rms0 = sqrt(fmax(0.0, q0 / n - m0 * m0)) * LSB_V;
     double rms1 = sqrt(fmax(0.0, q1 / n - (s1 / n) * (s1 / n))) * LSB_V;
@@ -287,6 +330,8 @@ void senseTask(void *) {
     double vEvm = rms0 / GAIN_V, iEvm = rms1 / GAIN_I;
     bool noInput = (vEvm < NO_INPUT_EVM_V) || (fabs(m0 * LSB_V) > 1.0 && pp0 < 0.02);
     float vLine = (float)(vEvm * DIV_RATIO), iLine = (float)(iEvm / SHUNT_OHM);
+
+    perfMaxOf(&PerfAcc::rmsMaxUs, tFin);   // statistics only; the state logic below is trivial
 
     static bool iHigh = false;                      // hysteresis so 15.0 A does not flicker good/bad
     if (iLine > I_MAX) iHigh = true; else if (iLine < I_MAX_CLEAR) iHigh = false;
@@ -310,7 +355,12 @@ void senseTask(void *) {
     portEXIT_CRITICAL(&mux);
 
     ledTick(st, false);
-    if (oledReady(now)) drawRows(cur, false);
+    if (oledReady(now)) {
+      int64_t tOled = esp_timer_get_time();
+      drawRows(cur, false);
+      perfMaxOf(&PerfAcc::oledMaxUs, tOled);
+    }
+    perfAddBusy(tFin, true);
   }
 }
 
@@ -337,6 +387,23 @@ bool latest(Reading &out) {
 }
 
 void setLink(LinkState s) { link = s; }
+
+void perfSnapshot(PerfStats &out, bool reset) {
+  out = {};
+  if (!taskH) return;
+  out.running = true;
+  portENTER_CRITICAL(&perfMux);
+  out.busyUs = perfAcc.busyUs; out.maxUs = perfAcc.maxUs;
+  out.rmsMaxUs = perfAcc.rmsMaxUs; out.oledMaxUs = perfAcc.oledMaxUs; out.ledMaxUs = perfAcc.ledMaxUs;
+  if (reset) perfAcc = {};
+  portEXIT_CRITICAL(&perfMux);
+  uint32_t d = perfDrdy, f = perfFrames;
+  out.drdy = d - perfDrdyBase;
+  out.frames = f - perfFramesBase;
+  if (reset) { perfDrdyBase = d; perfFramesBase = f; }
+  // ESP-IDF FreeRTOS reports the high-water mark in bytes (StackType_t is uint8_t in its port).
+  out.stackFreeBytes = uxTaskGetStackHighWaterMark(taskH);
+}
 
 uint8_t statusByte(const Reading &r) {
   if (!r.valid) return 0;

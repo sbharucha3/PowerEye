@@ -117,7 +117,7 @@ RX = {
     "radio_err": re.compile(r"^\[(RADIO|TX)\] (.+)"),
     "hub_cycle": re.compile(r"^\[HUB\] cycle (\d+): (\d+)/(\d+) answered, (\d+) retries, (\d+) backfilled, (\d+) ms"),
     "hub_row":   re.compile(r"^\s*(\d+)\s+([\d.]+)\s+(-?[\d.]+)\s+(-?[\d.]+)\s+(-?[\d.]+)\s+(-?[\d.]+)\s+(-?[\d.]+)\s+(-?[\d.]+)"
-                            r"\s+(-?\d+)\s+([\d.]+)%\s+([\d.]+)%\s+(\d+)\s*$"),
+                            r"\s+(-?\d+)\s+([\d.]+)%\s+([\d.]+)%\s+(\d+)(?:\s+\d+){0,2}\s*$"),   # optional trailing "held" and "skipped" columns
     "hub_none":  re.compile(r"^\s*\(no nodes heard yet\)"),
     "polled":    re.compile(r"^\[N(\d+)\] polled \(cycle (\d+)\) RSSI (-?\d+) dBm SNR (-?[\d.]+) \| sent (\d+) sample"),
     "not_polled": re.compile(r"^\[N(\d+)\] not polled for (\d+) s"),
@@ -127,6 +127,9 @@ RX = {
     "verbose":   re.compile(r"^Verbose (ON|OFF)"),
     "no_id":     re.compile(r"^This node has no ID yet"),
 }
+
+PRIORITY_HINT = (" With priority polling (firmware POLL_HEALTHY_EVERY > 1) a healthy node is only polled every Nth "
+                 "cycle, so a lower share is expected; compare with the 'skipped' column of the hub table.")
 
 CONFIG_FIELDS = {
     "radio":     ["freq_mhz", "bw_khz", "sf", "cr", "tx_dbm"],
@@ -237,6 +240,7 @@ class Device:
         self.key, self.role, self.node_id = key, None, None
         self.config, self.boots, self.resets, self.radio_errs = {}, 0, [], []
         self.cycles = []        # hub: (t, cycle, answered, known, retries, ms)
+        self.priority = False   # hub: priority polling seen (cycle lines end with '| skipped N')
         self.table = {}         # hub: id -> latest row dict
         self.polled = []        # node: (t, cycle, rssi, snr)
         self.not_polled_max = 0
@@ -279,6 +283,8 @@ def load(paths):
                 elif kind == "hub_cycle":
                     d.role = d.role or "HUB"
                     d.cycles.append((t, int(g[0]), int(g[1]), int(g[2]), int(g[3]), int(g[5])))
+                    if "| skipped " in r["line"]:
+                        d.priority = True
                 elif kind == "hub_row":
                     d.table[int(g[0])] = dict(seen_s=float(g[1]), V=float(g[2]), A=float(g[3]), rssi=float(g[6]),
                                               snr=float(g[7]), node_rssi=int(g[8]), link=float(g[9]),
@@ -343,6 +349,10 @@ def report(args):
 
     # ---- hub
     hub_cycles = set()
+    # Priority polling (cycle lines end with '| skipped N'): healthy nodes are polled every POLL_HEALTHY_EVERY
+    # (default 2) cycles, so hearing ~50% of the hub's cycles is normal. Only flag clearly worse than that.
+    priority = any(getattr(h, "priority", False) for h in devs.values())
+    heard_min = 40 if priority else 80
     hub_rate = None
     max_nodes = None
     for h in hubs:
@@ -416,9 +426,9 @@ def report(args):
                 if want and period > 1.5 * int(want) / 1000:
                     problems.append(f"Node {nid}: the hub cycles every {period:.1f} s but this node's firmware is set to "
                                     f"{int(want) / 1000:.1f} s. The hub is probably running a different build or config.h.")
-                if pct_n < 80:
+                if pct_n < heard_min:
                     problems.append(f"Node {nid}: missed {100 - pct_n:.0f}% of the hub's cycles (polls lost on the air, "
-                                    "or the hub skipping it).")
+                                    "or the hub skipping it)." + PRIORITY_HINT)
             overlap = any(h.t0 is not None and n.t0 is not None and h.t0 - 120 <= n.t1 and n.t0 <= h.t1 + 120
                           for h in hubs)                       # 2 min allowance for computer clock differences
             if hub_cycles and not overlap:
@@ -436,9 +446,10 @@ def report(args):
                     exp = max(len(window), max(inside) - min(inside) + 1)
                     pct = 100.0 * got / exp if exp else 0
                     say(f"  heard {got} of {exp} hub cycles while both were recorded ({pct:.0f}%)")
-                    if pct < 80:
+                    if pct < heard_min:
                         problems.append(f"Node {nid}: heard only {pct:.0f}% of the hub's cycles. Either the hub isn't "
-                                        "polling it every cycle (see the hub table) or polls are lost on the air.")
+                                        "polling it every cycle (see the hub table) or polls are lost on the air."
+                                        + PRIORITY_HINT)
         else:
             if n.not_polled_max:
                 say(f"  firmware says: not polled for up to {n.not_polled_max} s")

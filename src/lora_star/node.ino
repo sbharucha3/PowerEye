@@ -16,7 +16,8 @@ int64_t  netOffsetMs = 0;
 bool     netSynced = false;
 int64_t  nextSampleNet = 0;
 
-unsigned long pollsHeard = 0, repliesSent = 0, samplesSent = 0, backfillSent = 0;
+unsigned long pollsHeard = 0, repliesSent = 0, samplesSent = 0, backfillSent = 0, heldSent = 0;
+HoldAnchor holdAnchor;              // see hold.h: which sample the hub's held values come from
 unsigned long lastPolledMs = 0, lastNotPolledWarnMs = 0;
 int8_t   lastPollRssi = 0, lastPollSnr4 = 0;
 uint16_t lastBacklog = 0;
@@ -69,14 +70,14 @@ Stored* getStored(uint16_t seq) {
   return &ring[(ringTail + offset) % BUFFER_SAMPLES];
 }
 
-bool addSample(Reply& r, uint8_t& n, uint16_t seq) {
+bool addSample(ReplyMsg& r, uint8_t& n, uint16_t seq) {
   Stored* st = getStored(seq);
   if (!st || n >= MAX_PER_REPLY) return false;
-  WireSample w;
+  if (!replySampleFits(r.newestSeq, seq)) return false;   // seqBack must fit in a byte
+  ReplySample& w = r.smp[n];
   w.seq   = st->seq;
   w.ageMs = (uint32_t)localMs() - st->tLocalMs;
   w.d     = st->d;
-  r.smp[n] = w;
   n++;
   return true;
 }
@@ -95,8 +96,9 @@ void runCommand(uint8_t cmd, int16_t arg) {
 
 // Follow the hub's clock. The poll was stamped just before it went on air,
 // so the hub's time "now" is that stamp plus the poll's airtime.
-void syncClock(const Poll& p, int64_t rxUs) {
-  int64_t hubNowAtRx = p.netMs + (int64_t)(pollToaUs / 1000);
+void syncClock(const PollMsg& p, int len, int64_t rxUs) {
+  // Polls are now variable length, so use this packet's real airtime
+  int64_t hubNowAtRx = p.netMs + (int64_t)(radio.getTimeOnAir(len) / 1000);
   int64_t newOffset  = hubNowAtRx - rxUs / 1000;
   int64_t jump       = newOffset - netOffsetMs;
   netOffsetMs = newOffset;
@@ -107,63 +109,40 @@ void syncClock(const Poll& p, int64_t rxUs) {
   }
 }
 
-void nodeHandlePoll(const Poll& p, float rssi, float snr, int64_t rxUs) {
-  syncClock(p, rxUs);
+void nodeHandlePoll(const PollMsg& p, int len, float rssi, float snr, int64_t rxUs) {
+  syncClock(p, len, rxUs);
   pollsHeard++;
   lastPolledMs  = millis();
   lastPollRssi  = (int8_t)constrain(rssi, -128.0f, 127.0f);
   lastPollSnr4  = (int8_t)constrain(snr * 4.0f, -128.0f, 127.0f);
 
-  bool fresh = p.flags & POLL_FLAG_FRESH;
-  uint16_t haveSeq  = p.haveSeq;
-  uint64_t haveMask = p.haveMask;
+  bool fresh = p.flags & POLL_FLAG_FRESH;   // (haveSeq/haveMask are 0 when absent)
+  bool holdOk = p.flags & POLL_FLAG_HOLD_OK;
 
-  // Does the hub already have sample s?
-  auto hubHas = [&](uint16_t s) -> bool {
-    if (fresh) return false;
-    uint16_t d = s - haveSeq;
-    if (d == 0 || d >= 32768) return true;   // at or below haveSeq
-    d -= 1;
-    if (d < 64) return (haveMask >> d) & 1ULL;
-    return false;
-  };
+  ReplyMsg r;
+  r.id        = nodeId;
+  r.bootId    = bootId;
+  r.newestSeq = newestSeq;
+  r.buffered  = ringCount > 65535 ? 65535 : (uint16_t)ringCount;
+  r.pollRssi  = lastPollRssi;
+  r.pollSnr4  = lastPollSnr4;
+  r.chipTempC = (int8_t)constrain(chipTempC, -40.0f, 125.0f);
+  r.radioResets = radioResets;
 
-  Reply r = {};
-  r.h.type      = PKT_REPLY;
-  r.h.net       = NET_ID;
-  r.h.id        = nodeId;
-  r.h.bootId    = bootId;
-  r.h.newestSeq = newestSeq;
-  r.h.buffered  = ringCount > 65535 ? 65535 : (uint16_t)ringCount;
-  r.h.pollRssi  = lastPollRssi;
-  r.h.pollSnr4  = lastPollSnr4;
-  r.h.chipTempC = (int8_t)constrain(chipTempC, -40.0f, 125.0f);
-  r.h.radioResets = radioResets;
-
+  // Which samples to send (and whether a hold covers the unchanged ones): nodesel.h
   uint8_t n = 0, nBackfill = 0;
   lastBacklog = 0;
-  if (ringCount > 0) {
-    // 1) newest sample first, so the hub's live view never lags
-    if (!hubHas(newestSeq)) addSample(r, n, newestSeq);
-
-    // 2) then the oldest samples the hub is missing (also catches the 2nd new
-    //    sample when a 5 s cycle spans two 3 s samples)
-    if (!fresh) {
-      uint16_t start = haveSeq + 1;
-      if ((uint16_t)(oldestSeq - start) < 32768) start = oldestSeq;   // already overwritten
-      uint16_t span = newestSeq - start;
-      if (span < 32768) {
-        for (uint16_t k = 0; k < span; k++) {
-          uint16_t s = start + k;
-          if (hubHas(s)) continue;
-          lastBacklog++;
-          if (n < MAX_PER_REPLY && addSample(r, n, s)) nBackfill++;
-        }
-      }
-    }
+  uint8_t held = 0;
+  {
+    ReplyPlan plan = planReply(fresh, holdOk, p.haveSeq, p.haveMask, oldestSeq, newestSeq, ringCount,
+                               holdAnchor, holdBandsDefault(), [](uint16_t s) -> const Stored* { return getStored(s); });
+    for (uint8_t i = 0; i < plan.n; i++) addSample(r, n, plan.seq[i]);
+    nBackfill = plan.nBackfill;
+    lastBacklog = plan.backlog;
+    held = plan.holdLen;
   }
-  r.h.count = n;
-  if (lastBacklog >= nBackfill) lastBacklog -= nBackfill;
+  r.holdLen = held;
+  r.count = n;
 
   if (p.cmd != CMD_NONE && p.cmdSeq != lastCmdSeq) {
     lastCmdSeq = p.cmdSeq;
@@ -171,30 +150,32 @@ void nodeHandlePoll(const Poll& p, float rssi, float snr, int64_t rxUs) {
   }
 
   delay(NODE_REPLY_DELAY_MS);
-  if (radioTx(&r, sizeof(ReplyHeader) + n * sizeof(WireSample))) {
+  uint8_t pkt[REPLY_MAX_BYTES];
+  if (radioTx(pkt, encodeReply(r, pkt))) {
     repliesSent++;
     samplesSent += n;
     backfillSent += nBackfill;
+    heldSent += held;
     ledFlash(20);
     if (verbose) {
-      Serial.printf("[N%u] polled (cycle %u) RSSI %d dBm SNR %.1f | sent %u sample%s (newest #%u) | backlog %u | stored %lu/%d\n",
+      char tail[24] = "";
+      if (held) snprintf(tail, sizeof(tail), " | held %u", held);
+      Serial.printf("[N%u] polled (cycle %u) RSSI %d dBm SNR %.1f | sent %u sample%s (newest #%u) | backlog %u | stored %lu/%d%s\n",
                     nodeId, p.cycle, lastPollRssi, lastPollSnr4 / 4.0, n, n == 1 ? "" : "s", newestSeq,
-                    lastBacklog, (unsigned long)ringCount, BUFFER_SAMPLES);
+                    lastBacklog, (unsigned long)ringCount, BUFFER_SAMPLES, tail);
     }
   }
 }
 
 void nodeOnPacket(const uint8_t* buf, int len, float rssi, float snr, int64_t rxUs) {
-  if (len != (int)sizeof(Poll)) return;       // other nodes' replies: ignore
-  Poll p;
-  memcpy(&p, buf, sizeof(p));
-  if (p.type != PKT_POLL || p.net != NET_ID) return;
+  PollMsg p;
+  if (len <= 0 || !decodePoll(buf, (size_t)len, p)) return;   // other nodes' replies, other networks, v1: ignore
   if (nodeId == 0 || p.id != nodeId) return;  // not for us
-  nodeHandlePoll(p, rssi, snr, rxUs);
+  nodeHandlePoll(p, len, rssi, snr, rxUs);
 }
 
 void nodeLoop() {
-  pe::setLink((nodeId > 0 && lastPolledMs && millis() - lastPolledMs < 15000) ? pe::LINK_OK : pe::LINK_SEARCH);
+  pe::setLink((nodeId > 0 && lastPolledMs && millis() - lastPolledMs < NODE_LINK_MS) ? pe::LINK_OK : pe::LINK_SEARCH);
   // Sample on the shared grid (every SAMPLE_MS of network time)
   int64_t now = nodeNetNow();
   if (now >= nextSampleNet) {
@@ -204,7 +185,7 @@ void nodeLoop() {
   }
 
   // Warn if the hub hasn't polled us for a while (we keep logging regardless)
-  if (nodeId > 0 && millis() - lastPolledMs > 15000 && millis() - lastNotPolledWarnMs > 15000) {
+  if (nodeId > 0 && millis() - lastPolledMs > NODE_LINK_MS && millis() - lastNotPolledWarnMs > NODE_LINK_MS) {
     lastNotPolledWarnMs = millis();
     Serial.printf("[N%u] not polled for %lu s (still logging: %lu samples stored)\n",
                   nodeId, (millis() - lastPolledMs) / 1000, (unsigned long)ringCount);
@@ -232,9 +213,9 @@ void nodeLoop() {
 
 bool nodeCommand(String& line) {
   if (line == "stats") {
-    Serial.printf("Node %u | clock %s | polls heard %lu | replies %lu | samples sent %lu (%lu backfill) | backlog %u\n",
+    Serial.printf("Node %u | clock %s | polls heard %lu | replies %lu | samples sent %lu (%lu backfill) | backlog %u | held %lu\n",
                   nodeId, netSynced ? "synced" : "NOT synced", pollsHeard, repliesSent,
-                  samplesSent, backfillSent, lastBacklog);
+                  samplesSent, backfillSent, lastBacklog, heldSent);
     Serial.printf("Stored %lu/%d samples (#%u to #%u) | last poll RSSI %d dBm, SNR %.1f dB\n",
                   (unsigned long)ringCount, BUFFER_SAMPLES, oldestSeq, newestSeq,
                   lastPollRssi, lastPollSnr4 / 4.0);

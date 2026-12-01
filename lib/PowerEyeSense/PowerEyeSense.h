@@ -30,4 +30,21 @@ bool latest(Reading &out);          // copy of the newest reading; false if none
 void setLink(LinkState s);          // drives LED 2
 uint8_t statusByte(const Reading &r);
 
+// Performance instrumentation of the sense task (read from another task, e.g. loop()).
+// All values cover the time since the previous perfSnapshot(..., true) call. Times are microseconds
+// of wall-clock time (so they include any preemption of the sense task by higher-priority work).
+struct PerfStats {
+  bool     running;        // false if begin() has not been called (all other fields are 0)
+  uint64_t busyUs;         // time awake: from a DRDY/timeout wake to going back to wait, summed
+  uint32_t maxUs;          // longest single awake stretch (the window-finish stretch incl. OLED counts as one)
+  uint32_t drdy;           // DRDY interrupts
+  uint32_t frames;         // ADC frames actually read
+  uint32_t rmsMaxUs;       // worst RMS/statistics compute at the end of a window
+  uint32_t oledMaxUs;      // worst drawRows()
+  uint32_t ledMaxUs;       // worst ledTick()
+  uint32_t stackFreeBytes; // uxTaskGetStackHighWaterMark of the sense task (lifetime minimum free)
+};
+// Single caller only (the drdy/frames baselines are kept inside). reset=true starts a new window.
+void perfSnapshot(PerfStats &out, bool reset);
+
 }  // namespace pe

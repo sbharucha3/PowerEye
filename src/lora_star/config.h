@@ -35,6 +35,10 @@
 #define NODE_REPLY_DELAY_MS  10     // node waits this long before replying (hub RX turnaround)
 #define CYCLE_GUARD_MS       30     // keep this much free at the end of each cycle
 #define NODE_TIMEOUT_MS      15000  // web page shows a node as offline after this
+#define NODE_LINK_MS         15000  // node shows LINK_OK / warns "not polled" relative to this
+// Priority polling: a healthy node (status exactly "good", caught up, answering, no command pending) is polled
+// only every POLL_HEALTHY_EVERY-th cycle; any other node is polled every cycle. 1 = poll everyone every cycle.
+#define POLL_HEALTHY_EVERY   2
 
 #define CYCLE_US ((int64_t)CYCLE_MS * 1000)
 
@@ -47,6 +51,21 @@
 #define BUFFER_SAMPLES   1200   // samples kept on each node (1200 x 3 s = 60 min, ~24 KB RAM)
 #define MAX_PER_REPLY    3      // samples per reply: newest + up to 2 older ones
 #define BACKFILL_WINDOW  64     // hub can recover gaps up to 64 samples (~3 min at 3 s)
+
+// ---------- Send-on-delta ("hold runs") ----------
+// When the values have not changed, a node sends one "samples R+1..R+k hold the same values as sample R"
+// marker (1 byte) instead of repeating every sample. R is the newest sample the hub has with no gaps below
+// it, and the hub itself invites a hold (POLL_FLAG_HOLD_OK) only when it knows R's value and time.
+// A sample is held only if its status is IDENTICAL to R's (alarms and state changes are never held), it is
+// within the deadbands below of R (always compared with R, never chained, so the error is bounded by the
+// deadband) and it is sampled on time (a clock realign breaks the run). The hub records held samples as R's
+// values at the grid times, so history and charts have no gaps.
+// Set all three deadbands to 0 for a lossless mode (exact repeats only). HOLD_ENABLE 0 turns the feature
+// off completely (wire format and behaviour identical to before). Same value on hub and every node.
+#define HOLD_ENABLE  1
+#define HOLD_DV_CV   50     // voltage deadband, 0.01 V units (50 = 0.5 V)
+#define HOLD_DI_CA   5      // current deadband, 0.01 A units (5 = 0.05 A)
+#define HOLD_DT_C    1      // temperature deadband, whole degrees C (as sent on the wire)
 
 // ---------- Hub history ----------
 // Stored in the XIAO's 8 MB PSRAM. Enable it: Tools > PSRAM > "OPI PSRAM".
@@ -88,3 +107,19 @@ static_assert((long)MAX_PER_REPLY * SAMPLE_MS > CYCLE_MS,
 #define NODE_SILENT_MS_REINIT    60000  // node resets its radio if not polled for this long
 #define REPLY_TIMEOUT_MARGIN_MS  10    // extra wait for a reply beyond its airtime
 #define WIFI_CHECK_MS            10000  // hub re-checks its Wi-Fi this often and restarts it if needed
+
+// ---------- Priority polling checks ----------
+// A healthy node is polled at most every POLL_HEALTHY_EVERY cycles. Each poll must still be able to bring back
+// the samples produced since the last poll (send-on-delta covers constant runs, but a changing signal needs
+// MAX_PER_REPLY >= samples per poll interval).
+static_assert(POLL_HEALTHY_EVERY >= 1 && POLL_HEALTHY_EVERY <= 255, "POLL_HEALTHY_EVERY must be 1..255");
+static_assert((long)MAX_PER_REPLY * SAMPLE_MS > (long)POLL_HEALTHY_EVERY * CYCLE_MS,
+              "A held-back node would produce more samples between polls than one reply can carry: "
+              "lower POLL_HEALTHY_EVERY or raise MAX_PER_REPLY");
+// Node-side timers that depend on being polled keep room for two missed polls
+static_assert(NODE_LINK_MS >= 3L * POLL_HEALTHY_EVERY * CYCLE_MS,
+              "NODE_LINK_MS too short for the healthy-node poll interval");
+static_assert(NODE_TIMEOUT_MS >= 3L * POLL_HEALTHY_EVERY * CYCLE_MS,
+              "NODE_TIMEOUT_MS too short for the healthy-node poll interval");
+static_assert(NODE_SILENT_MS_REINIT >= 6L * POLL_HEALTHY_EVERY * CYCLE_MS,
+              "NODE_SILENT_MS_REINIT too short for the healthy-node poll interval");
