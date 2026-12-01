@@ -19,13 +19,13 @@ python3 tools/bench/bench.py report bench_A_*.jsonl [--json] [--warmup S]
 # 3. two runs -> Markdown table (stdout, and --md FILE)
 python3 tools/bench/bench.py compare bench_A_*.jsonl bench_B_*.jsonl [--md out.md]
 # 4. automated A/B over git refs (flashes the hardware!)
-python3 tools/bench/bench.py ab --ref-a opt/perf --ref-b opt/xyz --minutes 10 --node-index 1 [--id 1] --dry-run
+python3 tools/bench/bench.py ab --ref-a opt/perf --ref-b opt/xyz [--minutes 3] --node-index 1 [--id 1] --dry-run
 ```
 
 `capture`: reboots all boards at start (cold runs, boot lines recorded; `--no-reboot` to skip), turns hub `csv` on
 (whatever state it was in), sends `table` every 60 s and at the end, `perf` at the end (the baseline answers
 "Unknown command"), `stats` on nodes, then turns `csv` off again. `--minutes` is the *measured* time; `--warmup`
-(default 60 s, counted from when all boards finished starting) comes on top and is excluded from the report.
+(default 30 s, counted from when all boards finished starting) comes on top and is excluded from the report.
 Native-USB boards re-enumerate on reboot; capture re-opens the port automatically. Do not capture while an IDE
 serial monitor holds the port.
 
@@ -43,8 +43,9 @@ prints every command without touching git or hardware. Flashing takes minutes pe
 1. Same physical setup for every run: board placement, antennas, distances, USB power, TX power (`config.h`
    `TX_POWER`), node count and node IDs, same `config.h` radio settings. Do not move anything between A and B.
 2. Flash **all boards** (hub and every node) with the same build for a run, so both ends match.
-3. Duration at least 10 minutes measured (`--minutes 10`), same `--warmup` for both. Longer is better for p95 and
-   rare faults.
+3. Same `--minutes` and `--warmup` for both. `ab` defaults to 3 min measured + 30 s warm-up per run (enough for
+   averages, airtime, CPU and latency at a 500 ms cycle); use `--minutes 10` or more when you care about p95/max and
+   rare faults (retries, radio resets). A progress bar shows the phase and time left for each run.
 4. Run A and B back to back; ideally A-B-A (or A-B-A-B) and compare the two A runs: their difference is the drift
    (RF environment, temperature, other 915 MHz traffic). Treat B-A differences smaller than the A-A drift as noise.
 5. Use the same builds' `PERF` capability on both sides (instrumented baseline `opt/perf` as A).

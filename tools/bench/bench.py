@@ -504,6 +504,32 @@ class Board:
         return bool(until and until())
 
 
+def fmt_mmss(sec):
+    sec = max(0, int(round(sec)))
+    return "%d:%02d" % (sec // 60, sec % 60)
+
+
+_last_plain = [0.0]
+
+
+def progress(label, t0, warmup, total, done=False, width=30):
+    """One-line progress bar on a terminal (redrawn in place); a plain line every 30 s otherwise."""
+    el = total if done else min(time.time() - t0, total)
+    frac = el / total if total > 0 else 1.0
+    fill = int(round(frac * width))
+    w = int(round(warmup / total * width)) if total > 0 else 0
+    bar = "".join(("=" if i < fill else (":" if i < w else "-")) for i in range(width))
+    phase = "done" if done else ("warm-up" if el < warmup else "measuring")
+    line = "[%s] |%s| %3d%%  %s / %s  %s left  (%s)" % (
+        label, bar, int(frac * 100), fmt_mmss(el), fmt_mmss(total), fmt_mmss(total - el), phase)
+    if sys.stdout.isatty():
+        sys.stdout.write("\r" + line + ("\n" if done else ""))
+        sys.stdout.flush()
+    elif done or time.time() - _last_plain[0] >= 30:
+        _last_plain[0] = time.time()
+        print(line, flush=True)
+
+
 def capture(args):
     ld = _link_debug()
     ports = []
@@ -595,8 +621,11 @@ def capture(args):
         meta_t0[0] = time.time()
         start_evt.set()
         log({"t": time.time(), "meta": {"start_time": meta_t0[0], "roles": {b.path: b.role for b in boards}}})
-        for t in ths:
-            t.join()
+        while any(t.is_alive() for t in ths):
+            progress(args.label, meta_t0[0], args.warmup, total)
+            for t in ths:
+                t.join(timeout=1.0 / len(ths))
+        progress(args.label, meta_t0[0], args.warmup, total, done=True)
     except KeyboardInterrupt:
         print("\nStopping early.")
         stop.set()
@@ -742,7 +771,7 @@ def main(argv=None):
     c.add_argument("--hub", help="hub serial port")
     c.add_argument("--nodes", nargs="*", help="node serial port(s)")
     c.add_argument("--no-reboot", action="store_true", help="do not reboot the boards at start (no boot lines, not cold)")
-    c.add_argument("--warmup", type=int, default=60, help="seconds excluded from the report (default 60)")
+    c.add_argument("--warmup", type=int, default=30, help="seconds excluded from the report (default 30)")
     c.add_argument("--out", help="output directory (default .)")
     c.add_argument("--git-ref", help="firmware git ref, stored in the run metadata")
     c.set_defaults(fn=lambda a: capture(a))
@@ -761,8 +790,8 @@ def main(argv=None):
 
     x = sub.add_parser("ab", help="flash + capture two git refs back to back, then compare")
     x.add_argument("--ref-a", required=True); x.add_argument("--ref-b", required=True)
-    x.add_argument("--minutes", type=float, default=10)
-    x.add_argument("--warmup", type=int, default=60)
+    x.add_argument("--minutes", type=float, default=3, help="measured minutes per run (default 3)")
+    x.add_argument("--warmup", type=int, default=30, help="seconds excluded from the report (default 30)")
     x.add_argument("--id", type=int, default=1, help="node ID passed to flash.sh")
     x.add_argument("--env", default="lora_star")
     x.add_argument("--node-index", type=int, help="1-based position of the NODE board in flash.sh's list")
