@@ -191,7 +191,14 @@ def capture(args):
                     if verbose is None:
                         p.write_line("v")              # answers "Verbose ON/OFF"; fixed up below
                 next_poll = now + 10
-            for line in p.read_lines():
+            try:
+                lines = p.read_lines()
+            except OSError:
+                log({"t": round(time.time(), 3), "label": label, "port": path, "kind": "unplugged",
+                     "line": "[link_debug] board disconnected"})
+                print(f"{time.strftime('%H:%M:%S')} [{os.path.basename(path)}] board disconnected, stopped recording it")
+                return
+            for line in lines:
                 t = time.time()
                 kind, g = parse(line)
                 log({"t": round(t, 3), "label": label, "port": path, "kind": kind, "line": line})
@@ -387,6 +394,11 @@ def report(args):
                 f"backlog {s0[4]} -> {s1[4]}, clock {'synced' if s1[1] else 'NOT synced'}")
             if s1[4] > s0[4] + 5:
                 problems.append(f"Node {nid}: backlog grew from {s0[4]} to {s1[4]}: the hub is falling behind on this node.")
+            elif s1[3] - s0[3] >= 10 and s1[4] > 0 and s1[4] >= s0[4]:
+                problems.append(f"Node {nid}: sent {s1[3] - s0[3]} replies but its backlog never went down ({s0[4]} -> "
+                                f"{s1[4]}). The hub is NOT receiving its replies (polls reach the node, replies don't "
+                                "reach the hub). Check that the hub runs the same build/config.h as the nodes, and the "
+                                "hub's antenna and radio.")
         if heard:
             gaps = [b[0] - a[0] for a, b in zip(heard, heard[1:])]
             if gaps:

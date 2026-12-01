@@ -22,3 +22,5 @@ bin-release/
 
 # PlatformIO build output
 .pio/
+__pycache__/
+*.pyc
