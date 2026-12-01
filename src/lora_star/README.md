@@ -1,10 +1,10 @@
 # LoRa Star Network: XIAO ESP32-S3 + Wio-SX1262
 
-A hub-and-nodes LoRa sensor network. One **hub** polls up to **50 nodes** every **5 s**. Each node samples its sensors every **3 s** on a clock shared across the whole network, so readings from different nodes line up to the same timestamp. A phone or iPad connected to the hub's Wi-Fi shows live data and history, saves every sample, and exports CSV.
+A hub-and-nodes LoRa sensor network. One **hub** schedules polls every **1 s** for up to **8 nodes**. Each node samples its sensors every **1 s** on a clock shared across the whole network, so readings from different nodes line up to the same timestamp. The hub serves a self-contained website over its own Wi-Fi; a phone or iPad can view live readings, configure a source/load map and local alert thresholds, and archive and export history in its browser.
 
 Every board runs the **same firmware**. Whether a board is the hub or a node, and which node ID it has, is set over Serial and saved in flash.
 
-> **Status:** written but **not yet compiled or tested on hardware**. Expect to fix a few compile errors on the first build. Flash **one hub + one node** first, then scale up.
+> The website is embedded in the hub firmware and works locally without internet access. Browser-side alerts and history collection require the page to remain open; the browser does not receive reliable background push notifications from the hub's local HTTP address.
 
 ---
 
@@ -30,7 +30,7 @@ Every board runs the **same firmware**. Whether a board is the hub or a node, an
 3. **Board settings** (Tools menu):
    - Board: **XIAO_ESP32S3**
    - USB CDC On Boot: **Enabled**
-   - PSRAM: **OPI PSRAM** (required for 8 h of hub history; without it the hub keeps only ~5 min)
+   - PSRAM: **OPI PSRAM** (required for about 2 h 40 min of hub history; without it the hub keeps about 100 s)
    - Port: `/dev/cu.usbmodem…` (Mac) or `COMx` (Windows)
 4. **Open `lora_star/lora_star.ino`.** The folder **must** be named `lora_star`. The other files open as tabs.
 5. **Upload.** If the upload hangs or no port shows: hold **B (BOOT)**, plug in USB (or tap **R (RESET)**), release, then upload again and press **R** afterwards.
@@ -77,18 +77,19 @@ saved ID (for example, `NODE 1`) so boards can be identified at a glance.
 2. Open **http://192.168.4.1** in the browser.
 3. Opening the page **sets the hub's clock** from your device. Do this once after each hub boot, or set `STA_SSID`/`STA_PASS` so the hub gets the time from the internet (NTP) instead. eduroam is not supported.
 
-The page shows:
-- **Live table:** each node's values, signal quality in both directions, link %, data %, backlog, and chip temperature, plus an Identify button.
-- **Saved on this device:** the page saves every sample into the browser's local storage (IndexedDB) on that phone or iPad. Export as CSV (last 1 h / 24 h / 7 days / everything).
-- **History chart:** all nodes on one time axis, up to 24 h. Hover or drag to see every node's value at the same moment.
+The locally hosted page has **Home**, **Add**, **Alerts**, and **History** sections:
+- **Home / Power Map:** live readings and link statistics refresh every second. Registered nodes stay visible while offline; offline, sensor fault, and configured boundary issues are highlighted red.
+- **Add:** register discovered nodes, name them for the map, and select **Source** or **Load**. Loads can be attached below a registered parent; source nodes are roots.
+- **Alerts:** set per-node voltage/current targets with an editable tolerance (default ±5%). Alerts are evaluated while the page is open, recorded in this browser, and can be inspected or deleted. In-page notices work on the local site. OS/browser notifications are not reliable on the hub's local HTTP page and are not background push.
+- **History:** while open, the page syncs hub samples into this device's IndexedDB archive. View the last 24 hours or all locally archived time, and download CSV for either range. The archive is per-browser and collecting stops when the page is closed.
 
 **Keeping data safe on iPhone/iPad:**
 - **Add the page to your Home Screen** (Share → Add to Home Screen). Safari can otherwise delete site data after about 7 days without a visit.
 - **Settings → Display → Auto-Lock → Never** if you want live saving with no gaps.
-- If the page closes, it catches up on reopening from the hub's 8 h buffer.
+- If the page closes, it can catch up on reopening only for samples still in the hub's in-memory history (about 2 h 40 min with PSRAM at 1 s sampling); hub history is lost on reboot.
 - Turn off Auto-Join for other nearby Wi-Fi networks, because iOS may leave a network that has no internet.
 - **Export CSV regularly.** The browser storage is not a backup.
-- Expect roughly 30–40 MB of storage per day for 50 nodes at 3 s.
+- Keep regular CSV exports as a backup. Browser storage is not a backup.
 
 **CSV format** (one row per node per timestamp; pivot on `epoch_ms` to put nodes side by side):
 ```
@@ -100,7 +101,7 @@ time_utc,epoch_ms,node,voltage_V,current_A,power_W,temp_C,status
 ## How it works
 
 ```
-Every 5 s cycle:
+Every 1 s cycle:
  hub -> POLL(node 1, network clock, "samples I already have")  -> node 1 -> REPLY(newest + missing samples)
  hub -> POLL(node 2, ...)                                       -> node 2 -> REPLY(...)
  ...  then retries for nodes that didn't answer, while time remains
@@ -108,16 +109,16 @@ Every 5 s cycle:
 
 - **Polling, no collisions.** Only one radio transmits at a time. A node only speaks when polled. Missed nodes are retried later in the same cycle (up to 3 tries).
 - **Discovery.** Each cycle the hub also tries 4 unused IDs, so new nodes join automatically.
-- **Shared clock.** Every poll carries the hub's clock, and nodes sync to within a few ms. All nodes sample on the same 3 s grid, so timestamps match exactly across nodes.
-- **Node logging and backfill.** Each node keeps 1 h of samples in RAM. Each poll tells the node what the hub already has, and the reply carries the newest sample plus the oldest missing ones. Gaps of up to ~3 min (64 samples) are recovered automatically, and the full hour is available via `dump`.
-- **Hub history.** About 8 h for all nodes in PSRAM, served to the phone and exportable at `/history.csv`.
+- **Shared clock.** Every poll carries the hub's clock, and nodes sync to within a few ms. All nodes sample on the same 1 s grid, so timestamps match across nodes.
+- **Node logging and backfill.** Each node keeps 1200 samples (about 20 min at 1 s) in RAM. Each poll tells the node what the hub already has, and the reply carries the newest sample plus older missing ones. Gaps of up to 64 samples (about 64 s) are recovered automatically, and the node buffer is available via `dump`.
+- **Hub history.** Up to 9600 one-second slots (about 2 h 40 min) with PSRAM, or about 100 s without it. The phone periodically copies this in-memory data into its own browser archive.
 - **Self-recovery.**
   - A watchdog reboots the board if the code hangs for 10 s.
   - The radio is reset after repeated TX errors, after 6 cycles with no replies (hub), or after 60 s without being polled (node).
   - The hub restarts its Wi-Fi if it drops, and lowers Wi-Fi power if its chip goes over 75 °C.
   - On boot, each board prints why it last reset (watchdog, brownout or crash).
 
-**Radio:** 915 MHz, SF7, 500 kHz BW, CR 4/5, 22 dBm. Packets take about 15–28 ms on air. Polling 50 nodes takes about 2 s of each 5 s cycle, and the rest is for retries. Both the hub and the nodes print the real timing at boot and warn if the network won't fit.
+**Radio:** 915 MHz, SF7, 500 kHz BW, CR 4/5, 10 dBm bench setting. The hub schedules a 1 s cycle and retries unanswered nodes when time allows. Both the hub and the nodes print the real timing at boot and warn if the network won't fit.
 
 ---
 
@@ -132,7 +133,7 @@ Every 5 s cycle:
 | `node.ino` | Sampling, ring buffer, poll replies, **`readSensors()`** |
 | `web_page.h` | The web page (HTML/JS, self-contained, no internet needed) |
 
-**Hub web API:** `/api/nodes` (live), `/api/sync?from=<slot>` (phone sync), `/api/history?m=w&min=60` (chart data), `/history.csv?min=480`, `/api/time?ms=<epoch>`, `/api/cmd?id=<n|all>&c=identify|reboot`.
+**Hub web API:** `/api/nodes` (live), `/api/devices` and `/api/device` (map registry), `/api/sync?from=<slot>` (phone archive sync), `/api/history?m=w&min=60` (hub history data), `/history.csv?min=480`, `/api/time?ms=<epoch>`, `/api/cmd?id=<n|all>&c=identify|reboot`.
 
 ---
 
@@ -143,12 +144,12 @@ Every 5 s cycle:
 | `SF` | 7 | +1 gives about +2.5 dB range but 2× airtime, so about half as many nodes per cycle |
 | `BW_KHZ` | 500 | Lower gives more range but more airtime (125 kHz runs into US channel-hopping rules) |
 | `TX_POWER` | 22 dBm | Max. Lower saves power. |
-| `MAX_NODES` | 50 | More nodes need more of each cycle |
-| `CYCLE_MS` | 5000 | Longer leaves room for more nodes or slower radio settings |
-| `SAMPLE_MS` | 3000 | Faster sampling needs a higher `MAX_PER_REPLY` (the build checks this) |
+| `MAX_NODES` | 8 | More nodes need more of each cycle |
+| `CYCLE_MS` | 1000 | Longer leaves room for more nodes or slower radio settings |
+| `SAMPLE_MS` | 1000 | Faster sampling needs a higher `MAX_PER_REPLY` (the build checks this) |
 | `MAX_TRIES` | 3 | Retries per node per cycle |
-| `BUFFER_SAMPLES` | 1200 | Node history (1 h at 3 s) |
-| `HISTORY_SLOTS` | 9600 | Hub history (8 h at 3 s, ~5.8 MB PSRAM) |
+| `BUFFER_SAMPLES` | 1200 | Node history (20 min at 1 s) |
+| `HISTORY_SLOTS` | 9600 | Hub history (2 h 40 min at 1 s, ~5.8 MB PSRAM) |
 | `HUB_WIFI_TX_POWER` | 11 dBm | Raise to `WIFI_POWER_15dBm` if the page drops out |
 | `HUB_CPU_MHZ` / `NODE_CPU_MHZ` | 160 / 80 | The ESP32-S3 only supports 240, 160 or 80 |
 | `REPLY_TIMEOUT_MARGIN_MS` | 10 | Extra wait for a reply beyond its airtime |

@@ -144,6 +144,23 @@ bool adcInit() {
   return reply == 0xFF22 && (id >> 8) == 0x22;
 }
 
+bool oledReady(uint32_t now) {
+  static bool ok = true, checked = false;
+  static uint32_t lastCheck = 0;
+  if (!checked || now - lastCheck >= 5000) {
+    checked = true;
+    lastCheck = now;
+    Wire.beginTransmission(0x3C);
+    bool answers = Wire.endTransmission() == 0;
+    if (answers && !ok) {
+      oled.initDisplay();
+      oled.setPowerSave(0);
+    }
+    ok = answers;
+  }
+  return ok;
+}
+
 // ---------- OLED ----------
 void drawRows(const Reading &r, bool fault) {
   char top[24], bot[24], vs[16], is[16], heading[16];
@@ -221,7 +238,7 @@ void senseTask(void *) {
   for (;;) {
     if (!adcOk) {                                   // retry every 2 s, show the fault meanwhile
       cur.adcOk = false; cur.state = SIG_NO_INPUT;
-      drawRows(cur, true);
+      if (oledReady(millis())) drawRows(cur, true);
       for (int i = 0; i < 20; i++) { ledTick(SIG_NO_INPUT, true); vTaskDelay(pdMS_TO_TICKS(100)); }
       adcOk = adcInit();
       continue;
@@ -278,7 +295,7 @@ void senseTask(void *) {
     portEXIT_CRITICAL(&mux);
 
     ledTick(st, false);
-    drawRows(cur, false);
+    if (oledReady(now)) drawRows(cur, false);
   }
 }
 

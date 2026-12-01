@@ -1,0 +1,159 @@
+{"t": 1796085132.252, "label": "node1-delay10", "port": "COM3", "kind": "role", "line": "Role : NODE   ID: 1"}
+{"t": 1796085132.252, "label": "node1-delay10", "port": "COM5", "kind": "role", "line": "Role : HUB"}
+{"t": 1796085132.252, "label": "node1-delay10", "port": "COM3", "kind": "radio", "line": "Radio: 915.0 MHz, BW 500 kHz, SF7, CR 4/5, 10 dBm"}
+{"t": 1796085132.252, "label": "node1-delay10", "port": "COM5", "kind": "radio", "line": "Radio: 915.0 MHz, BW 500 kHz, SF7, CR 4/5, 10 dBm"}
+{"t": 1796085132.252, "label": "node1-delay10", "port": "COM3", "kind": "poll_cfg", "line": "Poll : every 1000 ms, up to 3 tries per node per cycle"}
+{"t": 1796085132.252, "label": "node1-delay10", "port": "COM5", "kind": "poll_cfg", "line": "Poll : every 1000 ms, up to 3 tries per node per cycle"}
+{"t": 1796085132.261, "label": "node1-delay10", "port": "COM3", "kind": "data_cfg", "line": "Data : sampled every 1000 ms on a shared time grid"}
+{"t": 1796085132.261, "label": "node1-delay10", "port": "COM5", "kind": "data_cfg", "line": "Data : sampled every 1000 ms on a shared time grid"}
+{"t": 1796085132.261, "label": "node1-delay10", "port": "COM3", "kind": null, "line": "Log  : 1200 samples kept on this node (20.0 min, 23.4 KB)"}
+{"t": 1796085132.668, "label": "node1-delay10", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 10) RSSI -38 dBm SNR 13.8 | sent 2 samples (newest #2) | backlog 0 | stored 2/1200"}
+{"t": 1796085132.868, "label": "node1-delay10", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 10: 1/1 answered, 0 retries, 1 backfilled, 414 ms"}
+{"t": 1796085133.684, "label": "node1-delay10", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 11) RSSI -39 dBm SNR 13.2 | sent 1 sample (newest #3) | backlog 0 | stored 3/1200"}
+{"t": 1796085133.887, "label": "node1-delay10", "port": "COM5", "kind": null, "line": ""}
+{"t": 1796085133.887, "label": "node1-delay10", "port": "COM3", "kind": "node_stats", "line": "Node 1 | clock synced | polls heard 3 | replies 3 | samples sent 3 (1 backfill) | backlog 0"}
+{"t": 1796085133.887, "label": "node1-delay10", "port": "COM3", "kind": null, "line": "Stored 3/1200 samples (#1 to #3) | last poll RSSI -39 dBm, SNR 13.2 dB"}
+{"t": 1796085133.887, "label": "node1-delay10", "port": "COM3", "kind": "verbose", "line": "Verbose OFF"}
+{"t": 1796085133.887, "label": "node1-delay10", "port": "COM5", "kind": null, "line": " ID  seen(s)      V       A         W       C    RSSI   SNR  nodeRSSI   link    data  backlog"}
+{"t": 1796085133.887, "label": "node1-delay10", "port": "COM5", "kind": "hub_row", "line": "  1      0.2    0.00    0.00       0.0   32.80   -40.0  12.2       -39   23.8%   85.7%       0"}
+{"t": 1796085133.887, "label": "node1-delay10", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 11: 1/1 answered, 0 retries, 0 backfilled, 409 ms"}
+{"t": 1796085134.101, "label": "node1-delay10", "port": "COM3", "kind": "verbose", "line": "Verbose ON"}
+{"t": 1796085134.704, "label": "node1-delay10", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 12) RSSI -39 dBm SNR 13.2 | sent 1 sample (newest #4) | backlog 0 | stored 4/1200"}
+{"t": 1796085134.918, "label": "node1-delay10", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 12: 1/1 answered, 0 retries, 0 backfilled, 409 ms"}
+{"t": 1796085135.536, "label": "node1-delay10", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 13) RSSI -39 dBm SNR 12.2 | sent 1 sample (newest #5) | backlog 0 | stored 5/1200"}
+{"t": 1796085135.937, "label": "node1-delay10", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 13: 1/1 answered, 0 retries, 0 backfilled, 409 ms"}
+{"t": 1796085136.54, "label": "node1-delay10", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 14) RSSI -40 dBm SNR 12.0 | sent 1 sample (newest #6) | backlog 0 | stored 6/1200"}
+{"t": 1796085136.959, "label": "node1-delay10", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 14: 1/1 answered, 0 retries, 0 backfilled, 408 ms"}
+{"t": 1796085137.554, "label": "node1-delay10", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 15) RSSI -40 dBm SNR 12.2 | sent 1 sample (newest #7) | backlog 0 | stored 7/1200"}
+{"t": 1796085137.989, "label": "node1-delay10", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 15: 1/1 answered, 0 retries, 0 backfilled, 409 ms"}
+{"t": 1796085138.581, "label": "node1-delay10", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 16) RSSI -40 dBm SNR 12.5 | sent 1 sample (newest #8) | backlog 0 | stored 8/1200"}
+{"t": 1796085139.005, "label": "node1-delay10", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 16: 1/1 answered, 0 retries, 0 backfilled, 409 ms"}
+{"t": 1796085139.606, "label": "node1-delay10", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 17) RSSI -41 dBm SNR 12.5 | sent 1 sample (newest #9) | backlog 0 | stored 9/1200"}
+{"t": 1796085140.024, "label": "node1-delay10", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 17: 1/1 answered, 0 retries, 0 backfilled, 409 ms"}
+{"t": 1796085140.614, "label": "node1-delay10", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 18) RSSI -40 dBm SNR 13.0 | sent 1 sample (newest #10) | backlog 0 | stored 10/1200"}
+{"t": 1796085141.041, "label": "node1-delay10", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 18: 1/1 answered, 0 retries, 0 backfilled, 409 ms"}
+{"t": 1796085141.64, "label": "node1-delay10", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 19) RSSI -41 dBm SNR 12.5 | sent 1 sample (newest #11) | backlog 0 | stored 11/1200"}
+{"t": 1796085141.875, "label": "node1-delay10", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 19: 1/1 answered, 0 retries, 0 backfilled, 407 ms"}
+{"t": 1796085142.658, "label": "node1-delay10", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 20) RSSI -41 dBm SNR 12.8 | sent 1 sample (newest #12) | backlog 0 | stored 12/1200"}
+{"t": 1796085142.891, "label": "node1-delay10", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 20: 1/1 answered, 0 retries, 0 backfilled, 408 ms"}
+{"t": 1796085143.676, "label": "node1-delay10", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 21) RSSI -41 dBm SNR 12.8 | sent 1 sample (newest #13) | backlog 0 | stored 13/1200"}
+{"t": 1796085143.91, "label": "node1-delay10", "port": "COM5", "kind": null, "line": ""}
+{"t": 1796085143.91, "label": "node1-delay10", "port": "COM5", "kind": null, "line": " ID  seen(s)      V       A         W       C    RSSI   SNR  nodeRSSI   link    data  backlog"}
+{"t": 1796085143.91, "label": "node1-delay10", "port": "COM5", "kind": "hub_row", "line": "  1      0.2    0.00    0.00       0.0   32.80   -42.0  12.8       -41   48.4%   94.1%       0"}
+{"t": 1796085143.91, "label": "node1-delay10", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 21: 1/1 answered, 0 retries, 0 backfilled, 407 ms"}
+{"t": 1796085144.078, "label": "node1-delay10", "port": "COM3", "kind": "node_stats", "line": "Node 1 | clock synced | polls heard 13 | replies 13 | samples sent 13 (1 backfill) | backlog 0"}
+{"t": 1796085144.078, "label": "node1-delay10", "port": "COM3", "kind": null, "line": "Stored 13/1200 samples (#1 to #13) | last poll RSSI -41 dBm, SNR 12.8 dB"}
+{"t": 1796085144.708, "label": "node1-delay10", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 22) RSSI -41 dBm SNR 12.5 | sent 1 sample (newest #14) | backlog 0 | stored 14/1200"}
+{"t": 1796085144.929, "label": "node1-delay10", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 22: 1/1 answered, 0 retries, 0 backfilled, 408 ms"}
+{"t": 1796085145.711, "label": "node1-delay10", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 23) RSSI -41 dBm SNR 13.2 | sent 1 sample (newest #15) | backlog 0 | stored 15/1200"}
+{"t": 1796085145.961, "label": "node1-delay10", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 23: 1/1 answered, 0 retries, 0 backfilled, 408 ms"}
+{"t": 1796085146.531, "label": "node1-delay10", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 24) RSSI -41 dBm SNR 12.0 | sent 1 sample (newest #16) | backlog 0 | stored 16/1200"}
+{"t": 1796085146.978, "label": "node1-delay10", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 24: 1/1 answered, 0 retries, 0 backfilled, 408 ms"}
+{"t": 1796085147.546, "label": "node1-delay10", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 25) RSSI -40 dBm SNR 12.0 | sent 1 sample (newest #17) | backlog 0 | stored 17/1200"}
+{"t": 1796085147.996, "label": "node1-delay10", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 25: 1/1 answered, 0 retries, 0 backfilled, 407 ms"}
+{"t": 1796085148.566, "label": "node1-delay10", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 26) RSSI -40 dBm SNR 13.0 | sent 1 sample (newest #18) | backlog 0 | stored 18/1200"}
+{"t": 1796085149.029, "label": "node1-delay10", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 26: 1/1 answered, 0 retries, 0 backfilled, 408 ms"}
+{"t": 1796085149.58, "label": "node1-delay10", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 27) RSSI -41 dBm SNR 12.8 | sent 1 sample (newest #19) | backlog 0 | stored 19/1200"}
+{"t": 1796085150.047, "label": "node1-delay10", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 27: 1/1 answered, 0 retries, 0 backfilled, 408 ms"}
+{"t": 1796085150.6, "label": "node1-delay10", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 28) RSSI -40 dBm SNR 12.2 | sent 1 sample (newest #20) | backlog 0 | stored 20/1200"}
+{"t": 1796085150.863, "label": "node1-delay10", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 28: 1/1 answered, 0 retries, 0 backfilled, 408 ms"}
+{"t": 1796085151.626, "label": "node1-delay10", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 29) RSSI -41 dBm SNR 12.2 | sent 1 sample (newest #21) | backlog 0 | stored 21/1200"}
+{"t": 1796085151.885, "label": "node1-delay10", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 29: 1/1 answered, 0 retries, 0 backfilled, 408 ms"}
+{"t": 1796085152.652, "label": "node1-delay10", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 30) RSSI -41 dBm SNR 13.5 | sent 1 sample (newest #22) | backlog 0 | stored 22/1200"}
+{"t": 1796085152.918, "label": "node1-delay10", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 30: 1/1 answered, 0 retries, 0 backfilled, 407 ms"}
+{"t": 1796085153.669, "label": "node1-delay10", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 31) RSSI -41 dBm SNR 13.2 | sent 1 sample (newest #23) | backlog 0 | stored 23/1200"}
+{"t": 1796085153.953, "label": "node1-delay10", "port": "COM5", "kind": null, "line": ""}
+{"t": 1796085153.953, "label": "node1-delay10", "port": "COM5", "kind": null, "line": " ID  seen(s)      V       A         W       C    RSSI   SNR  nodeRSSI   link    data  backlog"}
+{"t": 1796085153.953, "label": "node1-delay10", "port": "COM5", "kind": "hub_row", "line": "  1      0.2    0.00    0.00       0.0   32.80   -42.0  12.5       -41   61.0%   96.3%       0"}
+{"t": 1796085153.953, "label": "node1-delay10", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 31: 1/1 answered, 0 retries, 0 backfilled, 408 ms"}
+{"t": 1796085154.083, "label": "node1-delay10", "port": "COM3", "kind": "node_stats", "line": "Node 1 | clock synced | polls heard 23 | replies 23 | samples sent 23 (1 backfill) | backlog 0"}
+{"t": 1796085154.083, "label": "node1-delay10", "port": "COM3", "kind": null, "line": "Stored 23/1200 samples (#1 to #23) | last poll RSSI -41 dBm, SNR 13.2 dB"}
+{"t": 1796085154.69, "label": "node1-delay10", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 32) RSSI -42 dBm SNR 12.8 | sent 1 sample (newest #24) | backlog 0 | stored 24/1200"}
+{"t": 1796085154.967, "label": "node1-delay10", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 32: 1/1 answered, 0 retries, 0 backfilled, 408 ms"}
+{"t": 1796085155.722, "label": "node1-delay10", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 33) RSSI -41 dBm SNR 12.0 | sent 1 sample (newest #25) | backlog 0 | stored 25/1200"}
+{"t": 1796085155.984, "label": "node1-delay10", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 33: 1/1 answered, 0 retries, 0 backfilled, 408 ms"}
+{"t": 1796085156.537, "label": "node1-delay10", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 34) RSSI -41 dBm SNR 12.5 | sent 1 sample (newest #26) | backlog 0 | stored 26/1200"}
+{"t": 1796085157.018, "label": "node1-delay10", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 34: 1/1 answered, 0 retries, 0 backfilled, 408 ms"}
+{"t": 1796085157.557, "label": "node1-delay10", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 35) RSSI -43 dBm SNR 12.8 | sent 1 sample (newest #27) | backlog 0 | stored 27/1200"}
+{"t": 1796085158.038, "label": "node1-delay10", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 35: 1/1 answered, 0 retries, 0 backfilled, 408 ms"}
+{"t": 1796085158.571, "label": "node1-delay10", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 36) RSSI -42 dBm SNR 13.2 | sent 1 sample (newest #28) | backlog 0 | stored 28/1200"}
+{"t": 1796085158.857, "label": "node1-delay10", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 36: 1/1 answered, 0 retries, 0 backfilled, 408 ms"}
+{"t": 1796085159.59, "label": "node1-delay10", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 37) RSSI -43 dBm SNR 12.5 | sent 1 sample (newest #29) | backlog 0 | stored 29/1200"}
+{"t": 1796085159.886, "label": "node1-delay10", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 37: 1/1 answered, 0 retries, 0 backfilled, 408 ms"}
+{"t": 1796085160.604, "label": "node1-delay10", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 38) RSSI -40 dBm SNR 12.0 | sent 1 sample (newest #30) | backlog 0 | stored 30/1200"}
+{"t": 1796085160.924, "label": "node1-delay10", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 38: 1/1 answered, 0 retries, 0 backfilled, 407 ms"}
+{"t": 1796085161.629, "label": "node1-delay10", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 39) RSSI -39 dBm SNR 11.0 | sent 1 sample (newest #31) | backlog 0 | stored 31/1200"}
+{"t": 1796085161.956, "label": "node1-delay10", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 39: 1/1 answered, 0 retries, 0 backfilled, 408 ms"}
+{"t": 1796085162.641, "label": "node1-delay10", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 40) RSSI -40 dBm SNR 12.8 | sent 1 sample (newest #32) | backlog 0 | stored 32/1200"}
+{"t": 1796085162.988, "label": "node1-delay10", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 40: 1/1 answered, 0 retries, 0 backfilled, 408 ms"}
+{"t": 1796085163.673, "label": "node1-delay10", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 41) RSSI -39 dBm SNR 12.0 | sent 1 sample (newest #33) | backlog 0 | stored 33/1200"}
+{"t": 1796085163.996, "label": "node1-delay10", "port": "COM5", "kind": null, "line": ""}
+{"t": 1796085163.996, "label": "node1-delay10", "port": "COM5", "kind": null, "line": " ID  seen(s)      V       A         W       C    RSSI   SNR  nodeRSSI   link    data  backlog"}
+{"t": 1796085163.996, "label": "node1-delay10", "port": "COM5", "kind": "hub_row", "line": "  1      0.3    0.00    0.00       0.0   32.80   -40.0  12.5       -39   68.6%   97.3%       0"}
+{"t": 1796085163.996, "label": "node1-delay10", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 41: 1/1 answered, 0 retries, 0 backfilled, 408 ms"}
+{"t": 1796085164.276, "label": "node1-delay10", "port": "COM3", "kind": "node_stats", "line": "Node 1 | clock synced | polls heard 33 | replies 33 | samples sent 33 (1 backfill) | backlog 0"}
+{"t": 1796085164.276, "label": "node1-delay10", "port": "COM3", "kind": null, "line": "Stored 33/1200 samples (#1 to #33) | last poll RSSI -39 dBm, SNR 12.0 dB"}
+{"t": 1796085164.691, "label": "node1-delay10", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 42) RSSI -39 dBm SNR 13.0 | sent 1 sample (newest #34) | backlog 0 | stored 34/1200"}
+{"t": 1796085165.024, "label": "node1-delay10", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 42: 1/1 answered, 0 retries, 0 backfilled, 408 ms"}
+{"t": 1796085165.707, "label": "node1-delay10", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 43) RSSI -39 dBm SNR 13.0 | sent 1 sample (newest #35) | backlog 0 | stored 35/1200"}
+{"t": 1796085166.029, "label": "node1-delay10", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 43: 1/1 answered, 0 retries, 0 backfilled, 408 ms"}
+{"t": 1796085166.53, "label": "node1-delay10", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 44) RSSI -39 dBm SNR 13.0 | sent 1 sample (newest #36) | backlog 0 | stored 36/1200"}
+{"t": 1796085166.858, "label": "node1-delay10", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 44: 1/1 answered, 0 retries, 0 backfilled, 408 ms"}
+{"t": 1796085167.543, "label": "node1-delay10", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 45) RSSI -38 dBm SNR 13.2 | sent 1 sample (newest #37) | backlog 0 | stored 37/1200"}
+{"t": 1796085167.875, "label": "node1-delay10", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 45: 1/1 answered, 0 retries, 0 backfilled, 408 ms"}
+{"t": 1796085168.564, "label": "node1-delay10", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 46) RSSI -40 dBm SNR 13.2 | sent 1 sample (newest #38) | backlog 0 | stored 38/1200"}
+{"t": 1796085168.894, "label": "node1-delay10", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 46: 1/1 answered, 0 retries, 0 backfilled, 407 ms"}
+{"t": 1796085169.578, "label": "node1-delay10", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 47) RSSI -43 dBm SNR 12.2 | sent 1 sample (newest #39) | backlog 0 | stored 39/1200"}
+{"t": 1796085169.926, "label": "node1-delay10", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 47: 1/1 answered, 0 retries, 0 backfilled, 408 ms"}
+{"t": 1796085170.621, "label": "node1-delay10", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 48) RSSI -41 dBm SNR 12.5 | sent 1 sample (newest #40) | backlog 0 | stored 40/1200"}
+{"t": 1796085170.944, "label": "node1-delay10", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 48: 1/1 answered, 0 retries, 0 backfilled, 408 ms"}
+{"t": 1796085171.632, "label": "node1-delay10", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 49) RSSI -40 dBm SNR 12.8 | sent 1 sample (newest #41) | backlog 0 | stored 41/1200"}
+{"t": 1796085171.966, "label": "node1-delay10", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 49: 1/1 answered, 0 retries, 0 backfilled, 408 ms"}
+{"t": 1796085172.652, "label": "node1-delay10", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 50) RSSI -42 dBm SNR 12.5 | sent 1 sample (newest #42) | backlog 0 | stored 42/1200"}
+{"t": 1796085172.981, "label": "node1-delay10", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 50: 1/1 answered, 0 retries, 0 backfilled, 408 ms"}
+{"t": 1796085173.679, "label": "node1-delay10", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 51) RSSI -43 dBm SNR 12.2 | sent 1 sample (newest #43) | backlog 0 | stored 43/1200"}
+{"t": 1796085173.998, "label": "node1-delay10", "port": "COM5", "kind": null, "line": ""}
+{"t": 1796085173.998, "label": "node1-delay10", "port": "COM5", "kind": null, "line": " ID  seen(s)      V       A         W       C    RSSI   SNR  nodeRSSI   link    data  backlog"}
+{"t": 1796085173.998, "label": "node1-delay10", "port": "COM5", "kind": "hub_row", "line": "  1      0.3    0.00    0.00       0.0   32.80   -44.0  12.8       -43   73.8%   97.9%       0"}
+{"t": 1796085173.998, "label": "node1-delay10", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 51: 1/1 answered, 0 retries, 0 backfilled, 407 ms"}
+{"t": 1796085174.284, "label": "node1-delay10", "port": "COM3", "kind": "node_stats", "line": "Node 1 | clock synced | polls heard 43 | replies 43 | samples sent 43 (1 backfill) | backlog 0"}
+{"t": 1796085174.284, "label": "node1-delay10", "port": "COM3", "kind": null, "line": "Stored 43/1200 samples (#1 to #43) | last poll RSSI -43 dBm, SNR 12.2 dB"}
+{"t": 1796085174.686, "label": "node1-delay10", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 52) RSSI -40 dBm SNR 12.5 | sent 1 sample (newest #44) | backlog 0 | stored 44/1200"}
+{"t": 1796085175.031, "label": "node1-delay10", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 52: 1/1 answered, 0 retries, 0 backfilled, 408 ms"}
+{"t": 1796085175.717, "label": "node1-delay10", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 53) RSSI -42 dBm SNR 12.2 | sent 1 sample (newest #45) | backlog 0 | stored 45/1200"}
+{"t": 1796085176.047, "label": "node1-delay10", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 53: 1/1 answered, 0 retries, 0 backfilled, 408 ms"}
+{"t": 1796085176.535, "label": "node1-delay10", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 54) RSSI -44 dBm SNR 12.0 | sent 1 sample (newest #46) | backlog 0 | stored 46/1200"}
+{"t": 1796085176.851, "label": "node1-delay10", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 54: 1/1 answered, 0 retries, 0 backfilled, 407 ms"}
+{"t": 1796085177.551, "label": "node1-delay10", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 55) RSSI -48 dBm SNR 12.5 | sent 1 sample (newest #47) | backlog 0 | stored 47/1200"}
+{"t": 1796085177.884, "label": "node1-delay10", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 55: 1/1 answered, 0 retries, 0 backfilled, 408 ms"}
+{"t": 1796085178.556, "label": "node1-delay10", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 56) RSSI -41 dBm SNR 13.5 | sent 1 sample (newest #48) | backlog 0 | stored 48/1200"}
+{"t": 1796085178.901, "label": "node1-delay10", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 56: 1/1 answered, 0 retries, 0 backfilled, 408 ms"}
+{"t": 1796085179.588, "label": "node1-delay10", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 57) RSSI -41 dBm SNR 12.2 | sent 1 sample (newest #49) | backlog 0 | stored 49/1200"}
+{"t": 1796085179.922, "label": "node1-delay10", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 57: 1/1 answered, 0 retries, 0 backfilled, 408 ms"}
+{"t": 1796085180.602, "label": "node1-delay10", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 58) RSSI -42 dBm SNR 13.2 | sent 1 sample (newest #50) | backlog 0 | stored 50/1200"}
+{"t": 1796085180.967, "label": "node1-delay10", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 58: 1/1 answered, 0 retries, 0 backfilled, 408 ms"}
+{"t": 1796085181.624, "label": "node1-delay10", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 59) RSSI -43 dBm SNR 12.8 | sent 1 sample (newest #51) | backlog 0 | stored 51/1200"}
+{"t": 1796085181.987, "label": "node1-delay10", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 59: 1/1 answered, 0 retries, 0 backfilled, 408 ms"}
+{"t": 1796085182.636, "label": "node1-delay10", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 60) RSSI -43 dBm SNR 13.0 | sent 1 sample (newest #52) | backlog 0 | stored 52/1200"}
+{"t": 1796085183.003, "label": "node1-delay10", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 60: 1/1 answered, 0 retries, 0 backfilled, 408 ms"}
+{"t": 1796085183.669, "label": "node1-delay10", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 61) RSSI -43 dBm SNR 12.2 | sent 1 sample (newest #53) | backlog 0 | stored 53/1200"}
+{"t": 1796085184.021, "label": "node1-delay10", "port": "COM5", "kind": null, "line": ""}
+{"t": 1796085184.021, "label": "node1-delay10", "port": "COM5", "kind": null, "line": " ID  seen(s)      V       A         W       C    RSSI   SNR  nodeRSSI   link    data  backlog"}
+{"t": 1796085184.021, "label": "node1-delay10", "port": "COM5", "kind": "hub_row", "line": "  1      0.3    0.00    0.00       0.0   32.80   -44.0  12.5       -43   77.5%   98.2%       0"}
+{"t": 1796085184.021, "label": "node1-delay10", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 61: 1/1 answered, 0 retries, 0 backfilled, 408 ms"}
+{"t": 1796085184.286, "label": "node1-delay10", "port": "COM3", "kind": "node_stats", "line": "Node 1 | clock synced | polls heard 53 | replies 53 | samples sent 53 (1 backfill) | backlog 0"}
+{"t": 1796085184.286, "label": "node1-delay10", "port": "COM3", "kind": null, "line": "Stored 53/1200 samples (#1 to #53) | last poll RSSI -43 dBm, SNR 12.2 dB"}
+{"t": 1796085184.691, "label": "node1-delay10", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 62) RSSI -43 dBm SNR 12.0 | sent 1 sample (newest #54) | backlog 0 | stored 54/1200"}
+{"t": 1796085185.025, "label": "node1-delay10", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 62: 1/1 answered, 0 retries, 0 backfilled, 408 ms"}
+{"t": 1796085185.522, "label": "node1-delay10", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 63) RSSI -42 dBm SNR 13.0 | sent 1 sample (newest #55) | backlog 0 | stored 55/1200"}
+{"t": 1796085186.039, "label": "node1-delay10", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 63: 1/1 answered, 0 retries, 0 backfilled, 408 ms"}
+{"t": 1796085186.526, "label": "node1-delay10", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 64) RSSI -43 dBm SNR 10.8 | sent 1 sample (newest #56) | backlog 0 | stored 56/1200"}
+{"t": 1796085186.856, "label": "node1-delay10", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 64: 1/1 answered, 0 retries, 0 backfilled, 407 ms"}
+{"t": 1796085187.542, "label": "node1-delay10", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 65) RSSI -42 dBm SNR 13.2 | sent 1 sample (newest #57) | backlog 0 | stored 57/1200"}
+{"t": 1796085187.873, "label": "node1-delay10", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 65: 1/1 answered, 0 retries, 0 backfilled, 407 ms"}
+{"t": 1796085188.573, "label": "node1-delay10", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 66) RSSI -42 dBm SNR 12.2 | sent 1 sample (newest #58) | backlog 0 | stored 58/1200"}
+{"t": 1796085188.896, "label": "node1-delay10", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 66: 1/1 answered, 0 retries, 0 backfilled, 408 ms"}
+{"t": 1796085189.606, "label": "node1-delay10", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 67) RSSI -42 dBm SNR 12.8 | sent 1 sample (newest #59) | backlog 0 | stored 59/1200"}
+{"t": 1796085189.924, "label": "node1-delay10", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 67: 1/1 answered, 0 retries, 0 backfilled, 408 ms"}
+{"t": 1796085190.613, "label": "node1-delay10", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 68) RSSI -42 dBm SNR 12.8 | sent 1 sample (newest #60) | backlog 0 | stored 60/1200"}
+{"t": 1796085190.957, "label": "node1-delay10", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 68: 1/1 answered, 0 retries, 0 backfilled, 407 ms"}
