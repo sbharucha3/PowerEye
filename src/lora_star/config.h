@@ -28,7 +28,7 @@
 // ---------- Polling ----------
 #define NET_ID               0x5A   // rejects packets from other networks
 #define MAX_NODES            8      // node IDs 1..MAX_NODES
-#define CYCLE_MS             1000   // hub polls every known node once per cycle
+#define CYCLE_MS             500   // hub polls every known node once per cycle
 #define MAX_TRIES            3      // polls per node per cycle (1 + 2 retries, if time allows)
 #define OFFLINE_AFTER_FAILS  5      // missed cycles in a row before a node gets no retries
 #define DISCOVERY_PER_CYCLE  4      // unknown IDs probed each cycle (finds new nodes)
