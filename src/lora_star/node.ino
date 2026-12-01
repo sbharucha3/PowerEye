@@ -264,6 +264,7 @@ bool nodeCommand(String& line) {
 }
 
 void nodeSetup() {
+  pe::setNodeId(nodeId);
   pe::begin();   // ADC + OLED + LEDs run on their own task
   bootId = (uint16_t)(esp_random() & 0xFFFF) | 1;
   nextSampleNet = nextGridAfter(nodeNetNow());

@@ -52,7 +52,9 @@ role hub
 role node
 id 1        <- unique per node, 1-50
 ```
-Settings are saved in flash and survive reboots. `show` prints the current config and `help` lists commands.
+Settings are saved in flash and survive reboots. Each node's OLED displays its
+saved ID (for example, `NODE 1`) so boards can be identified at a glance.
+`show` prints the current config and `help` lists commands.
 
 | Where | Command | What it does |
 |---|---|---|

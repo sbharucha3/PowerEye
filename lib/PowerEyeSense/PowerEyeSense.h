@@ -25,6 +25,7 @@ struct Reading {
 };
 
 void begin();                       // start the sense task (safe to call once)
+void setNodeId(uint8_t id);          // show the node ID on the OLED
 bool latest(Reading &out);          // copy of the newest reading; false if none yet
 void setLink(LinkState s);          // drives LED 2
 uint8_t statusByte(const Reading &r);
