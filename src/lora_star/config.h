@@ -38,7 +38,7 @@
 #define NODE_LINK_MS         15000  // node shows LINK_OK / warns "not polled" relative to this
 // Priority polling: a healthy node (status exactly "good", caught up, answering, no command pending) is polled
 // only every POLL_HEALTHY_EVERY-th cycle; any other node is polled every cycle. 1 = poll everyone every cycle.
-#define POLL_HEALTHY_EVERY   2
+#define POLL_HEALTHY_EVERY   1      // OFF by default: latency first (2 = healthy nodes every 2nd cycle, up to +1 cycle of delay)
 
 #define CYCLE_US ((int64_t)CYCLE_MS * 1000)
 
@@ -63,8 +63,8 @@
 // Set all three deadbands to 0 for a lossless mode (exact repeats only). HOLD_ENABLE 0 turns the feature
 // off completely (wire format and behaviour identical to before). Same value on hub and every node.
 #define HOLD_ENABLE  1
-#define HOLD_DV_CV   50     // voltage deadband, 0.01 V units (50 = 0.5 V)
-#define HOLD_DI_CA   5      // current deadband, 0.01 A units (5 = 0.05 A)
+#define HOLD_DV_CV   20     // voltage deadband, 0.01 V units (20 = 0.2 V: inside the AMC3330's ±0.2% gain error at 120 V)
+#define HOLD_DI_CA   3      // current deadband, 0.01 A units (3 = 0.03 A: inside the AMC3301's ±0.2% gain error at 15 A)
 #define HOLD_DT_C    1      // temperature deadband, whole degrees C (as sent on the wire)
 
 // ---------- Hub history ----------
