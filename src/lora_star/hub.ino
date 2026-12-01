@@ -700,8 +700,8 @@ void handleApiNodes() {
 
   unsigned long now = millis();
   String j;
-  j.reserve(400 + MAX_NODES * 220);
-  char buf[320];
+  j.reserve(500 + MAX_NODES * 320);
+  char buf[400];
   snprintf(buf, sizeof(buf),
            "{\"cycle\":%u,\"polled\":%u,\"answered\":%u,\"retries\":%u,\"ms\":%u,\"timeout\":%d,"
            "\"sample\":%d,\"clock\":\"%s\",\"hubChip\":%.0f,\"hubHot\":%s,\"hubRadioResets\":%u,\"nodes\":[",
@@ -712,14 +712,22 @@ void handleApiNodes() {
   for (int id = 1; id <= MAX_NODES; id++) {
     NodeInfo& n = snap[id];
     if (!n.seen) continue;
+    char frequency[16], voltageThd[16], currentThd[16];
+    if (n.s.frequency_cHz == UINT16_MAX) strlcpy(frequency, "null", sizeof(frequency));
+    else snprintf(frequency, sizeof(frequency), "%.2f", n.s.frequency_cHz / 100.0f);
+    if (n.s.voltageThd_cPct == UINT16_MAX) strlcpy(voltageThd, "null", sizeof(voltageThd));
+    else snprintf(voltageThd, sizeof(voltageThd), "%.2f", n.s.voltageThd_cPct / 100.0f);
+    if (n.s.currentThd_cPct == UINT16_MAX) strlcpy(currentThd, "null", sizeof(currentThd));
+    else snprintf(currentThd, sizeof(currentThd), "%.2f", n.s.currentThd_cPct / 100.0f);
     snprintf(buf, sizeof(buf),
-             "%s{\"id\":%d,\"age\":%.1f,\"v\":%.2f,\"a\":%.2f,\"w\":%.1f,\"t\":%.2f,\"st\":%u,"
+             "%s{\"id\":%d,\"age\":%.1f,\"v\":%.2f,\"a\":%.2f,\"w\":%.1f,\"t\":%.2f,"
+             "\"freq\":%s,\"vthd\":%s,\"ithd\":%s,\"st\":%u,"
              "\"rssi\":%.1f,\"snr\":%.1f,\"nrssi\":%d,\"nsnr\":%.1f,"
              "\"polls\":%lu,\"replies\":%lu,\"rx\":%lu,\"lost\":%lu,\"backfilled\":%lu,"
              "\"backlog\":%u,\"buffered\":%u,\"chip\":%d,\"resets\":%u}",
              first ? "" : ",", id, (now - n.lastSeenMs) / 1000.0,
              n.s.voltage_cV / 100.0, n.s.current_cA / 100.0, n.s.power_dW / 10.0, n.s.temp_cC / 100.0,
-             n.s.status, n.rssi, n.snr, n.nodeRssi, n.nodeSnr,
+             frequency, voltageThd, currentThd, n.s.status, n.rssi, n.snr, n.nodeRssi, n.nodeSnr,
              (unsigned long)n.polls, (unsigned long)n.replies,
              (unsigned long)n.samplesRx, (unsigned long)n.samplesLost, (unsigned long)n.backfilled,
              nodeBacklog(n), n.buffered, n.chipTempC, n.radioResets);

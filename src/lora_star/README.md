@@ -78,9 +78,9 @@ saved ID (for example, `NODE 1`) so boards can be identified at a glance.
 3. Opening the page **sets the hub's clock** from your device. Do this once after each hub boot, or set `STA_SSID`/`STA_PASS` so the hub gets the time from the internet (NTP) instead. eduroam is not supported.
 
 The locally hosted page has **Home**, **Add**, **Alerts**, and **History** sections:
-- **Home / Power Map:** live readings and link statistics refresh every second. Registered nodes stay visible while offline; offline, sensor fault, and configured boundary issues are highlighted red.
+- **Home / Power Map:** live readings and link statistics refresh every second. Click a node in the topology map to inspect it, expand link/sensor details, or edit its name, parent, and local alert targets. Configured voltage, current, frequency, and THD limits drive red out-of-range alerts; the selected node shows the measured value and allowed range, and a dismissible in-page popup appears once per new violation. Offline, trip, clipping, and overcurrent conditions remain independently visible. The system title can be edited by double-clicking it. Registered nodes stay visible while offline.
 - **Add:** register discovered nodes, name them for the map, and select **Source** or **Load**. Loads can be attached below a registered parent; source nodes are roots.
-- **Alerts:** set per-node voltage/current targets with an editable tolerance (default ±5%). Alerts are evaluated while the page is open, recorded in this browser, and can be inspected or deleted. In-page notices work on the local site. OS/browser notifications are not reliable on the hub's local HTTP page and are not background push.
+- **Alerts:** set per-node voltage/current targets with an editable tolerance (default ±5%), a frequency band, and separate maximum voltage/current THD percentages. Alert targets and history are local to this phone/browser. The node's built-in 120 V nominal band is shown on its OLED only; browser out-of-range alerts use the limits configured here.
 - **History:** while open, the page syncs hub samples into this device's IndexedDB archive. View the last 24 hours or all locally archived time, and download CSV for either range. The archive is per-browser and collecting stops when the page is closed.
 
 **Keeping data safe on iPhone/iPad:**
@@ -133,7 +133,7 @@ Every 1 s cycle:
 | `node.ino` | Sampling, ring buffer, poll replies, **`readSensors()`** |
 | `web_page.h` | The web page (HTML/JS, self-contained, no internet needed) |
 
-**Hub web API:** `/api/nodes` (live), `/api/devices` and `/api/device` (map registry), `/api/sync?from=<slot>` (phone archive sync), `/api/history?m=w&min=60` (hub history data), `/history.csv?min=480`, `/api/time?ms=<epoch>`, `/api/cmd?id=<n|all>&c=identify|reboot`.
+**Hub web API:** `/api/nodes` (live, including frequency and voltage/current THD where available), `/api/devices` and `/api/device` (map registry), `/api/sync?from=<slot>` (phone archive sync), `/api/history?m=w&min=60` (hub history data), `/history.csv?min=480`, `/api/time?ms=<epoch>`, `/api/cmd?id=<n|all>&c=identify|reboot`.
 
 ---
 
@@ -182,7 +182,7 @@ Every 1 s cycle:
 ## To do / next steps
 
 - [ ] **First compile and hardware test** (1 hub + 1 node, then 3–5 nodes)
-- [ ] Replace the placeholder `readSensors()` in `node.ino` with real sensor reads, and update `SensorData` in `protocol.h` if the fields change
+- [ ] Calibrate the real sensing front-end before treating its line-equivalent voltage/current and harmonic measurements as production values
 - [ ] Range test outdoors and indoors; tune `SF` / antenna placement
 - [ ] Optional: persist hub history to flash or microSD so it survives hub power loss
 - [ ] Optional: battery operation and sleep on nodes

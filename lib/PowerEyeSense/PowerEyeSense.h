@@ -9,7 +9,7 @@ namespace pe {
 enum SigState : uint8_t { SIG_NO_INPUT = 0, SIG_GOOD, SIG_BAD, SIG_TRIP };
 enum LinkState : uint8_t { LINK_NONE = 0, LINK_SEARCH, LINK_OK, LINK_FAULT };
 
-// Bits of SensorData.status sent to the hub (the dashboard decodes the same bits).
+// ST_BAD is reserved for clipping and the sensor's design-current limit.
 enum : uint8_t { ST_GOOD = 1, ST_BAD = 2, ST_TRIP = 4, ST_BATT = 8 /* reserved: no battery sense wired */ };
 
 struct Reading {
@@ -20,6 +20,12 @@ struct Reading {
   float    iEvmMv;     // measured RMS at the AMC3301EVM input (mV)
   float    vLine;      // line-equivalent volts RMS  (EVM input x 499, mains-build divider)
   float    iLine;      // line-equivalent amps RMS   (EVM input / 2 mOhm shunt)
+  bool     frequencyValid;
+  bool     voltageThdValid;
+  bool     currentThdValid;
+  float    frequencyHz;
+  float    voltageThdPct;
+  float    currentThdPct;
   uint32_t seq;        // increments every window
   uint32_t ageMs;      // time since this reading was made
 };

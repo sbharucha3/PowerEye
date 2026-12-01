@@ -29,7 +29,7 @@ int64_t nodeNetNow() { return localMs() + netOffsetMs; }
 int64_t nextGridAfter(int64_t t) { return (t / SAMPLE_MS + 1) * SAMPLE_MS; }
 
 // ---------------------------------------------------------------------------
-//  Placeholder sensors: REPLACE with your real sensor reads
+//  Read calibrated RMS and waveform-analysis values from the sensing module
 // ---------------------------------------------------------------------------
 void readSensors(SensorData& s) {
   pe::Reading r;
@@ -40,6 +40,15 @@ void readSensors(SensorData& s) {
   s.current_cA = (int16_t)lroundf(constrain(amps, -300.0f, 300.0f) * 100.0f);
   s.power_dW   = (int32_t)lroundf(volts * amps * 10.0f);
   s.temp_cC    = (int16_t)lroundf(chipTempC * 100.0f);
+  s.frequency_cHz = ok && r.frequencyValid
+    ? (uint16_t)lroundf(constrain(r.frequencyHz, 0.0f, 655.34f) * 100.0f)
+    : UINT16_MAX;
+  s.voltageThd_cPct = ok && r.voltageThdValid
+    ? (uint16_t)lroundf(constrain(r.voltageThdPct, 0.0f, 655.34f) * 100.0f)
+    : UINT16_MAX;
+  s.currentThd_cPct = ok && r.currentThdValid
+    ? (uint16_t)lroundf(constrain(r.currentThdPct, 0.0f, 655.34f) * 100.0f)
+    : UINT16_MAX;
   s.status     = ok ? pe::statusByte(r) : 0;   // bit0 good, bit1 bad, bit2 trip (see PowerEyeSense.h)
 }
 
@@ -247,16 +256,22 @@ bool nodeCommand(String& line) {
   }
   if (line == "dump") {
     // net_ms is the hub's network clock, identical across nodes
-    Serial.println("seq,net_ms,age_s,V,A,W,C,status");
+    Serial.println("seq,net_ms,age_s,V,A,W,C,freq_Hz,vTHD_pct,iTHD_pct,status");
     uint32_t nowLocal = (uint32_t)localMs();
     for (uint32_t i = 0; i < ringCount; i++) {
       Stored& st = ring[(ringTail + i) % BUFFER_SAMPLES];
       uint32_t age = nowLocal - st.tLocalMs;
       if ((i & 63) == 0) esp_task_wdt_reset();   // long print: keep the watchdog happy
-      Serial.printf("%u,%lld,%.1f,%.2f,%.2f,%.1f,%.2f,%u\n", st.seq,
+      Serial.printf("%u,%lld,%.1f,%.2f,%.2f,%.1f,%.2f,", st.seq,
                     (long long)(nodeNetNow() - age), age / 1000.0,
                     st.d.voltage_cV / 100.0, st.d.current_cA / 100.0, st.d.power_dW / 10.0,
-                    st.d.temp_cC / 100.0, st.d.status);
+                    st.d.temp_cC / 100.0);
+      if (st.d.frequency_cHz == UINT16_MAX) Serial.print(',');
+      else Serial.printf("%.2f,", st.d.frequency_cHz / 100.0f);
+      if (st.d.voltageThd_cPct == UINT16_MAX) Serial.print(',');
+      else Serial.printf("%.2f,", st.d.voltageThd_cPct / 100.0f);
+      if (st.d.currentThd_cPct == UINT16_MAX) Serial.printf("%u\n", st.d.status);
+      else Serial.printf("%.2f,%u\n", st.d.currentThd_cPct / 100.0f, st.d.status);
     }
     return true;
   }
