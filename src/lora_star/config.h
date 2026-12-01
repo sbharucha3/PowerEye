@@ -32,7 +32,7 @@
 #define MAX_TRIES            3      // polls per node per cycle (1 + 2 retries, if time allows)
 #define OFFLINE_AFTER_FAILS  5      // missed cycles in a row before a node gets no retries
 #define DISCOVERY_PER_CYCLE  4      // unknown IDs probed each cycle (finds new nodes)
-#define NODE_REPLY_DELAY_MS  3      // node waits this long before replying (hub RX turnaround)
+#define NODE_REPLY_DELAY_MS  10     // node waits this long before replying (hub RX turnaround)
 #define CYCLE_GUARD_MS       30     // keep this much free at the end of each cycle
 #define NODE_TIMEOUT_MS      15000  // web page shows a node as offline after this
 

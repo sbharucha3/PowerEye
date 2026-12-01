@@ -42,6 +42,8 @@ uint32_t sharedMs = 0;
 volatile LinkState link = LINK_NONE;
 volatile bool adcOk = false;
 bool started = false;
+uint8_t displayNodeId = 0;
+bool showNodeLabel = false;
 
 void IRAM_ATTR onDrdy() {
   BaseType_t hp = pdFALSE;
@@ -158,8 +160,14 @@ bool adcInit() {
 
 // ---------- OLED ----------
 void drawRows(const Reading &r, bool fault) {
-  char top[24], bot[24], vs[16], is[16];
+  char top[24], bot[24], vs[16], is[16], heading[16];
+  const char *voltageLabel = "VOLTAGE";
   const char *vStat, *iStat;
+  if (showNodeLabel) {
+    if (displayNodeId) snprintf(heading, sizeof heading, "NODE %u", displayNodeId);
+    else               snprintf(heading, sizeof heading, "NODE ?");
+    voltageLabel = heading;
+  }
   if (fault) {
     snprintf(top, sizeof top, "ADC FAULT"); snprintf(bot, sizeof bot, "check wiring");
     vStat = "--"; iStat = "--";
@@ -181,7 +189,7 @@ void drawRows(const Reading &r, bool fault) {
   }
   oled.clearBuffer();
   oled.setFont(u8g2_font_5x8_tr);
-  oled.drawStr(0, 8, "VOLTAGE");
+  oled.drawStr(0, 8, voltageLabel);
   oled.drawStr(128 - oled.getStrWidth(vStat), 8, vStat);
   oled.drawStr(0, 41, "CURRENT");
   oled.drawStr(128 - oled.getStrWidth(iStat), 41, iStat);
@@ -294,6 +302,11 @@ void begin() {
   if (started) return;
   started = true;
   xTaskCreatePinnedToCore(senseTask, "pe_sense", 8192, nullptr, 2, &taskH, 0);
+}
+
+void setNodeId(uint8_t id) {
+  displayNodeId = id;
+  showNodeLabel = true;
 }
 
 bool latest(Reading &out) {
