@@ -1,5 +1,32 @@
 # LoRa link debugger (`lora_star`)
 
+## Current troubleshooting: capture the node boards
+
+The hub-side capture found that the hub cycles at 1 Hz but received no replies
+from its two known nodes during the 3-minute recording. The node boards need to
+be captured over USB to determine whether they hear the hub's polls.
+
+On the computer the node boards are connected to:
+
+1. Keep the hub and nodes powered, and connect the node board(s) to this
+   computer by USB.
+2. Close Arduino Serial Monitor or any other program using their serial ports.
+3. From the repository root, run:
+
+   ```bash
+   python3 tools/link_debug/link_debug.py
+   ```
+
+4. Let it finish the full 3-minute capture. It detects the boards, briefly
+   enables per-poll logging, and restores the previous logging setting when
+   finished. Don't reset or reconfigure the boards during capture.
+5. Send the generated `link_nodes-<IDs>_....jsonl` file to the person
+   debugging, or copy it into the hub computer's repository.
+
+For a cycle-by-cycle comparison, capture on the hub computer at the same time
+as on the node computer. Tell the person debugging when the nodes are connected
+and ready so they can start the hub capture.
+
 ## Quick start: one command per computer
 
 Run this on the computer the **hub** is plugged into, and on the computer the **nodes** are plugged into, at the same time:
