@@ -111,7 +111,7 @@ static_assert((long)MAX_PER_REPLY * SAMPLE_MS > CYCLE_MS,
 #define RADIO_TX_FAILS_REINIT    3      // consecutive TX errors before resetting the radio
 #define HUB_SILENT_CYCLES_REINIT 6      // cycles with zero replies (nodes known) before resetting the hub radio
 #define NODE_SILENT_MS_REINIT    60000  // node resets its radio if not polled for this long
-#define REPLY_TIMEOUT_MARGIN_MS  10    // extra wait for a reply beyond its airtime
+#define REPLY_TIMEOUT_MARGIN_MS  20    // extra wait for a reply beyond its airtime (covers radio setup on both ends; only costs time when a reply is missing)
 #define WIFI_CHECK_MS            10000  // hub re-checks its Wi-Fi this often and restarts it if needed
 
 // ---------- Priority polling checks ----------

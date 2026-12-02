@@ -28,6 +28,7 @@ sys.path.insert(0, HERE)
 import bench  # noqa: E402  (reuses the regexes, PERF parser and serial helper)
 
 RX_NODE_STATS = re.compile(r"polls heard (\d+) \| replies (\d+)")
+RX_NODE_PREP = re.compile(r"Reply prep max ([\d.]+) ms")
 
 PHASES = [
     ("A", "Phone OFF the hub's Wi-Fi",
@@ -105,18 +106,25 @@ def detect_role(r, wait=4.0):
 
 
 def node_stats(r, wait=3.0):
-    """(polls heard, replies) from the node's `stats` line, or None."""
+    """(polls heard, replies, reply prep max ms or None) from the node's `stats` output, or None."""
     if r is None:
         return None
     t0 = time.time()
     r.send("stats")
+    got = None
     while time.time() - t0 < wait:
+        prep = None
         for _, ln in r.since(t0):
             m = RX_NODE_STATS.search(ln)
             if m:
-                return int(m.group(1)), int(m.group(2))
+                got = (int(m.group(1)), int(m.group(2)))
+            mp = RX_NODE_PREP.search(ln)
+            if mp:
+                prep = float(mp.group(1))
+        if got and (prep is not None or time.time() - t0 > 1.0):
+            return got + (prep,)
         time.sleep(0.1)
-    return None
+    return got + (None,) if got else None
 
 
 def cycle_stats(lines):
@@ -266,6 +274,7 @@ def main():
             if ns0 and ns1:
                 res["node_heard"] = ns1[0] - ns0[0]
                 res["node_replied"] = ns1[1] - ns0[1]
+                res["node_prep_ms"] = ns1[2]
             results.append(res)
             draw(bar_line(code, 1.0, a.phase_s, a.phase_s, "done: answered %s/%s" % (res["answered"], res["polled"])))
             print()
@@ -282,13 +291,14 @@ def main():
     # ---- summary
     def f(v, fmt="%s"):
         return "n/a" if v is None else (fmt % v)
-    hdr = "| phase | what | answered | missed cycles | retries | node heard / replied | web busy % | web max ms | loop max ms | heap min |"
-    rows = [hdr, "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
+    hdr = "| phase | what | answered | missed cycles | retries | node heard / replied | node prep max ms | web busy % | web max ms | loop max ms | heap min |"
+    rows = [hdr, "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
     for r in results:
-        rows.append("| %s | %s | %s/%s (%s) | %s | %s | %s | %s | %s | %s | %s |" % (
+        rows.append("| %s | %s | %s/%s (%s) | %s | %s | %s | %s | %s | %s | %s | %s |" % (
             r["phase"], r["title"], r["answered"], r["polled"], f(r["answered_pct"], "%.0f%%"), r["missed_cycles"],
             r["retries"],
             ("%s / %s" % (r["node_heard"], r["node_replied"])) if "node_heard" in r else "n/a",
+            f(r.get("node_prep_ms"), "%.1f"),
             f(r.get("web_busy_pct_max"), "%.0f"), f(r.get("web_max_us") and r["web_max_us"] / 1000.0, "%.0f"),
             f(r.get("loop_max_us") and r["loop_max_us"] / 1000.0, "%.0f"), f(r.get("heap_min"))))
     verdict = []

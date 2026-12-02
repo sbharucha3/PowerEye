@@ -15,6 +15,7 @@ uint16_t bootId = 1;
 int64_t  netOffsetMs = 0;
 bool     netSynced = false;
 int64_t  nextSampleNet = 0;
+int64_t  replyLagMaxUs = 0;   // worst poll-end -> reply-ready processing time (shown by `stats`, reset there)
 
 unsigned long pollsHeard = 0, repliesSent = 0, samplesSent = 0, backfillSent = 0, heldSent = 0;
 HoldAnchor holdAnchor;              // see hold.h: which sample the hub's held values come from
@@ -169,9 +170,15 @@ void nodeHandlePoll(const PollMsg& p, int len, float rssi, float snr, int64_t rx
     runCommand(p.cmd, p.cmdArg);
   }
 
-  delay(NODE_REPLY_DELAY_MS);
+  // Reply NODE_REPLY_DELAY_MS after the poll ENDED (rxUs), not after our own processing: the hub's reply
+  // window is sized from that moment, so processing time must come out of the delay, not add to it.
   uint8_t pkt[REPLY_MAX_BYTES];
-  if (radioTx(pkt, encodeReply(r, pkt))) {
+  size_t plen = encodeReply(r, pkt);
+  int64_t txAt = rxUs + (int64_t)NODE_REPLY_DELAY_MS * 1000;
+  int64_t lagUs = esp_timer_get_time() - rxUs;            // processing time before the wait
+  if (lagUs > replyLagMaxUs) replyLagMaxUs = lagUs;
+  while (esp_timer_get_time() < txAt) delayMicroseconds(100);
+  if (radioTx(pkt, plen)) {
     repliesSent++;
     samplesSent += n;
     backfillSent += nBackfill;
@@ -230,6 +237,9 @@ bool nodeCommand(String& line) {
     Serial.printf("Node %u | clock %s | polls heard %lu | replies %lu | samples sent %lu (%lu backfill) | backlog %u | held %lu\n",
                   nodeId, netSynced ? "synced" : "NOT synced", pollsHeard, repliesSent,
                   samplesSent, backfillSent, lastBacklog, heldSent);
+    Serial.printf("Reply prep max %.1f ms (poll end -> reply ready; must stay well under NODE_REPLY_DELAY_MS %d)\n",
+                  replyLagMaxUs / 1000.0, NODE_REPLY_DELAY_MS);
+    replyLagMaxUs = 0;
     Serial.printf("Stored %lu/%d samples (#%u to #%u) | last poll RSSI %d dBm, SNR %.1f dB\n",
                   (unsigned long)ringCount, BUFFER_SAMPLES, oldestSeq, newestSeq,
                   lastPollRssi, lastPollSnr4 / 4.0);

@@ -162,7 +162,7 @@ Every 1 s cycle:
 | `HISTORY_SLOTS` | 9600 | Hub history (2 h 40 min at 1 s, ~5.8 MB PSRAM) |
 | `HUB_WIFI_TX_POWER` | 11 dBm | Raise to `WIFI_POWER_15dBm` if the page drops out |
 | `HUB_CPU_MHZ` / `NODE_CPU_MHZ` | 160 / 80 | The ESP32-S3 only supports 240, 160 or 80 |
-| `REPLY_TIMEOUT_MARGIN_MS` | 10 | Extra wait for a reply beyond its airtime |
+| `REPLY_TIMEOUT_MARGIN_MS` | 20 | Extra wait for a reply beyond its airtime |
 
 ---
 
