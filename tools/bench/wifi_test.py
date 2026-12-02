@@ -211,14 +211,17 @@ def main():
     for p, r in readers.items():
         if r in (hub, node):
             continue
-        role = detect_role(r)
+        role = detect_role(r) or detect_role(r, wait=6.0)
         print("%s: %s" % (p, role or "no answer"))
         if role == "HUB" and hub is None:
             hub = r
         elif role == "NODE" and node is None:
             node = r
+    if hub is None and node is not None and len(readers) == 2:
+        hub = next(r for r in readers.values() if r is not node)
+        print("%s did not answer; assuming it is the hub (the other board is the node)." % hub.path)
     if hub is None:
-        sys.exit("Could not find the hub (no 'Role : HUB' answer). Use --hub PORT.")
+        sys.exit("Could not find the hub (no 'Role : HUB' answer). Close any serial monitor on it, or use --hub PORT.")
     print("Hub : %s\nNode: %s" % (hub.path, node.path if node else "not connected (node-side check skipped)"))
     hub.send("perf on")
     log({"t": time.time(), "meta": {"hub": hub.path, "node": node.path if node else None, "phase_s": a.phase_s}})
