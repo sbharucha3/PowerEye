@@ -15,22 +15,23 @@
 //    ~49.7 days minus 1 h (~48 days) of continuous hub uptime. Reboot the hub
 //    before then (nodes would otherwise jump their clock by 2^32 ms).
 //
-//  REPLY (node -> hub), 13 + 9*count bytes (count 0..MAX_PER_REPLY, derived from length)
+//  REPLY (node -> hub, type 0xD5), 13 + 15*count bytes (count 0..MAX_PER_REPLY, derived from length)
 //    type u8 (PKT_REPLY2) | net u8 | id u8 | bootId u16 | newestSeq u16 | buffered u16
 //    | pollRssi i8 | pollSnr4 i8 | chipTempC i8 | radioResets u8
-//    then per sample (9 B): seqBack u8 (newestSeq - seq, uint16 arithmetic)
+//    then per sample (15 B): seqBack u8 (newestSeq - seq, uint16 arithmetic)
 //    | age20 u16 (age in 20 ms units, rounded, saturating) | voltage_cV u16
-//    | current_cA i16 | tempC i8 (whole degrees, rounded, clamped) | status u8
+//    | current_cA i16 | frequency_cHz u16 | voltageThd_cPct u16 | currentThd_cPct u16 (0xFFFF = n/a)
+//    | tempC i8 (whole degrees, rounded, clamped) | status u8
 //    power_dW is NOT sent: the hub rebuilds it as lround(voltage_cV*current_cA/1000),
 //    i.e. apparent power V*A (what the node computed anyway), rounded to 0.1 W.
 //    Temperature resolution is 1 C and age resolution 20 ms (hub grid-snaps within 250 ms).
 //    Samples with seqBack > 255 cannot be encoded; the node skips them.
 //
-//  REPLY WITH HOLD (type PKT_REPLY2_HOLD 0xD4), 14 + 9*count bytes
+//  REPLY WITH HOLD (type PKT_REPLY2_HOLD 0xD6), 14 + 15*count bytes
 //    the same 13-byte header, then holdLen u8 (1..255), then 0..MAX_PER_REPLY samples as above.
 //    Meaning: samples haveSeq+1 .. haveSeq+holdLen (haveSeq = what the poll carried; the hub checks it is still
 //    its contig) hold the same values as the reference sample (see hold.h for the exact rule). The reference
-//    is implicit. A reply without a hold is a plain 0xD3 reply, byte-identical to before.
+//    is implicit. A reply without a hold is a plain 0xD5 reply.
 // ============================================================================
 #include <stdint.h>
 #include <string.h>
@@ -44,7 +45,7 @@ static_assert((long)BUFFER_SAMPLES * SAMPLE_MS / 20 < 65535, "backfilled ages mu
 
 #define POLL_MAX_BYTES    24
 #define REPLY_HDR_BYTES   13
-#define SAMPLE_BYTES      9
+#define SAMPLE_BYTES      15
 #define HOLD_BYTES        1    // holdLen, present only in PKT_REPLY2_HOLD
 #define REPLY_MAX_BYTES   (REPLY_HDR_BYTES + (HOLD_ENABLE ? HOLD_BYTES : 0) + MAX_PER_REPLY * SAMPLE_BYTES)
 
@@ -69,7 +70,7 @@ struct ReplyMsg {
   uint16_t bootId = 0, newestSeq = 0, buffered = 0;
   int8_t   pollRssi = 0, pollSnr4 = 0, chipTempC = 0;
   uint8_t  radioResets = 0;
-  uint8_t  holdLen = 0;        // 0 = no hold (type 0xD3); 1..255 = PKT_REPLY2_HOLD
+  uint8_t  holdLen = 0;        // 0 = no hold (type 0xD5); 1..255 = PKT_REPLY2_HOLD
   uint8_t  count = 0;
   ReplySample smp[MAX_PER_REPLY];
 };
@@ -149,6 +150,7 @@ inline size_t encodeReply(const ReplyMsg& m, uint8_t* out) {
     put16(p, a20 > 65535 ? 65535 : (uint16_t)a20);
     put16(p, s.d.voltage_cV);
     put16(p, (uint16_t)s.d.current_cA);
+    put16(p, s.d.frequency_cHz); put16(p, s.d.voltageThd_cPct); put16(p, s.d.currentThd_cPct);
     put8(p, (uint8_t)(int8_t)t);
     put8(p, s.d.status);
   }
@@ -179,6 +181,7 @@ inline bool decodeReply(const uint8_t* buf, size_t len, ReplyMsg& m) {
     s.ageMs = (uint32_t)get16(p) * 20u;
     s.d.voltage_cV = get16(p);
     s.d.current_cA = (int16_t)get16(p);
+    s.d.frequency_cHz = get16(p); s.d.voltageThd_cPct = get16(p); s.d.currentThd_cPct = get16(p);
     s.d.temp_cC = (int16_t)((int8_t)get8(p) * 100);
     s.d.status = get8(p);
     s.d.power_dW = (int32_t)lround((double)s.d.voltage_cV * s.d.current_cA / 1000.0);

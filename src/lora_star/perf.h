@@ -112,10 +112,10 @@ static void perfEmit(const char* role, int id, bool hasRadio, bool isHubRole) {
   if (ps.running) {
     uint32_t miss = ps.drdy > ps.frames ? ps.drdy - ps.frames : 0;
     perfAdd(b, sizeof b, ",sense_busy_pct=%.1f,sense_max_us=%lu,adc_drdy=%lu,adc_frames=%lu,adc_miss=%lu"
-                         ",rms_us_max=%lu,oled_us_max=%lu,led_us_max=%lu",
+                         ",rms_us_max=%lu,oled_us_max=%lu,led_us_max=%lu,ana_us_max=%lu",
             ps.busyUs * 100.0 / winUs, (unsigned long)ps.maxUs, (unsigned long)ps.drdy,
             (unsigned long)ps.frames, (unsigned long)miss, (unsigned long)ps.rmsMaxUs,
-            (unsigned long)ps.oledMaxUs, (unsigned long)ps.ledMaxUs);
+            (unsigned long)ps.oledMaxUs, (unsigned long)ps.ledMaxUs, (unsigned long)ps.anaMaxUs);
   }
 
   if (perfWebTaskH) {

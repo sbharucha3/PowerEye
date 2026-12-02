@@ -49,12 +49,12 @@
 // ---------- Node sampling and logging ----------
 // Every node samples on the SAME time grid (multiples of SAMPLE_MS on the
 // hub's clock), so samples from different nodes share identical timestamps.
-// Sampling is independent of polling: with a 5 s cycle and 3 s sampling,
-// each poll brings back 1-2 new samples.
+// Sampling is independent of polling; each reply carries the newest sample
+// plus any older samples the hub has not received yet.
 #define SAMPLE_MS        1000   // node sampling period
-#define BUFFER_SAMPLES   1200   // samples kept on each node (1200 x 3 s = 60 min, ~24 KB RAM)
+#define BUFFER_SAMPLES   1200   // samples kept on each node (20 min at 1 s, ~24 KB RAM)
 #define MAX_PER_REPLY    3      // samples per reply: newest + up to 2 older ones
-#define BACKFILL_WINDOW  64     // hub can recover gaps up to 64 samples (~3 min at 3 s)
+#define BACKFILL_WINDOW  64     // hub can recover gaps up to 64 samples (~64 s at 1 s)
 
 // ---------- Send-on-delta ("hold runs") ----------
 // When the values have not changed, a node sends one "samples R+1..R+k hold the same values as sample R"
@@ -70,11 +70,13 @@
 #define HOLD_DV_CV   20     // voltage deadband, 0.01 V units (20 = 0.2 V: inside the AMC3330's ±0.2% gain error at 120 V)
 #define HOLD_DI_CA   3      // current deadband, 0.01 A units (3 = 0.03 A: inside the AMC3301's ±0.2% gain error at 15 A)
 #define HOLD_DT_C    1      // temperature deadband, whole degrees C (as sent on the wire)
+#define HOLD_DF_CHZ  2      // frequency deadband, 0.01 Hz units (2 = 0.02 Hz)
+#define HOLD_DTHD_CPCT 20   // voltage/current THD deadband, 0.01 % units (20 = 0.2 percentage points)
 
 // ---------- Hub history ----------
 // Stored in the XIAO's 8 MB PSRAM. Enable it: Tools > PSRAM > "OPI PSRAM".
-#define HISTORY_SLOTS           9600   // 9600 x 3 s = 8 hours for all nodes (~5.8 MB)
-#define HISTORY_SLOTS_NO_PSRAM  100    // fallback if PSRAM is off (5 minutes)
+#define HISTORY_SLOTS           9600   // 9600 x 1 s = 2 h 40 min for all nodes (~5.8 MB)
+#define HISTORY_SLOTS_NO_PSRAM  100    // fallback if PSRAM is off (100 seconds)
 
 static_assert(MAX_NODES >= 1 && MAX_NODES <= 254, "MAX_NODES must be 1..254");
 static_assert(MAX_PER_REPLY >= 1 && MAX_PER_REPLY <= 6, "MAX_PER_REPLY must be 1..6");

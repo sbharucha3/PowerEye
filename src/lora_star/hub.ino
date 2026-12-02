@@ -6,6 +6,11 @@
 NodeInfo nodes[MAX_NODES + 1];        // index = node id (0 unused)
 HubHold  holdState[MAX_NODES + 1];    // per-node reference ring + hold bookkeeping (seqtrack.h); radio loop only
 SemaphoreHandle_t nodesMutex;         // shared with the web task
+Preferences devicePrefs;
+bool deviceRegistryReady = false;
+bool deviceRegistered[MAX_NODES + 1] = {};
+char deviceName[MAX_NODES + 1][25] = {};
+uint8_t deviceParent[MAX_NODES + 1] = {};
 
 enum : uint8_t { H_IDLE, H_POLLING, H_WAIT };
 uint8_t  hState = H_IDLE;
@@ -533,11 +538,180 @@ bool hubCommand(String& line) {
   return false;
 }
 
+String deviceRegistryKey(char prefix, int id) {
+  String key;
+  key += prefix;
+  key += id;
+  return key;
+}
+
+void loadDeviceRegistry() {
+  deviceRegistryReady = devicePrefs.begin("powermap", false);
+  if (!deviceRegistryReady) {
+    Serial.println("[HUB] ERROR: could not open persistent device registry");
+    return;
+  }
+  for (int id = 1; id <= MAX_NODES; id++) {
+    deviceRegistered[id] = devicePrefs.getBool(deviceRegistryKey('r', id).c_str(), false);
+    String fallback = "Node " + String(id);
+    String name = devicePrefs.getString(deviceRegistryKey('n', id).c_str(), fallback);
+    strlcpy(deviceName[id], name.c_str(), sizeof(deviceName[id]));
+    deviceParent[id] = devicePrefs.getUChar(deviceRegistryKey('p', id).c_str(), 0);
+    if (deviceParent[id] > MAX_NODES || deviceParent[id] == id) deviceParent[id] = 0;
+  }
+}
+
+String jsonQuoted(const char* value) {
+  String out = "\"";
+  for (const char* p = value; *p; p++) {
+    if (*p == '"' || *p == '\\') out += '\\';
+    if ((uint8_t)*p >= 0x20) out += *p;
+  }
+  out += '"';
+  return out;
+}
+
+void handleApiDevices() {
+  if (!deviceRegistryReady) {
+    server.send(503, "text/plain", "device registry storage unavailable");
+    return;
+  }
+  String json;
+  json.reserve(100 + MAX_NODES * 96);
+  json = "{\"devices\":[";
+  bool first = true;
+  for (int id = 1; id <= MAX_NODES; id++) {
+    if (!deviceRegistered[id]) continue;
+    if (!first) json += ',';
+    json += "{\"id\":";
+    json += id;
+    json += ",\"name\":";
+    json += jsonQuoted(deviceName[id]);
+    json += ",\"type\":\"node\",\"parent\":";
+    json += deviceParent[id];
+    json += '}';
+    first = false;
+  }
+  json += "],\"discovered\":[";
+  first = true;
+  xSemaphoreTake(nodesMutex, portMAX_DELAY);
+  for (int id = 1; id <= MAX_NODES; id++) {
+    if (!nodes[id].seen || deviceRegistered[id]) continue;
+    if (!first) json += ',';
+    json += "{\"id\":";
+    json += id;
+    json += '}';
+    first = false;
+  }
+  xSemaphoreGive(nodesMutex);
+  json += "]}";
+  server.send(200, "application/json", json);
+}
+
+void handleApiDevice() {
+  if (!deviceRegistryReady) {
+    server.send(503, "text/plain", "device registry storage unavailable");
+    return;
+  }
+  if (!server.hasArg("id") || !server.hasArg("registered")) {
+    server.send(400, "text/plain", "missing id or registered");
+    return;
+  }
+  int id = server.arg("id").toInt();
+  String registered = server.arg("registered");
+  if (id < 1 || id > MAX_NODES || (registered != "0" && registered != "1")) {
+    server.send(400, "text/plain", "invalid id or registered value");
+    return;
+  }
+
+  if (registered == "0") {
+    for (int child = 1; child <= MAX_NODES; child++) {
+      if (deviceRegistered[child] && deviceParent[child] == id) {
+        server.send(409, "text/plain", "reassign child nodes before removing this node");
+        return;
+      }
+    }
+    if (!devicePrefs.putBool(deviceRegistryKey('r', id).c_str(), false)) {
+      server.send(500, "text/plain", "could not save device registry");
+      return;
+    }
+    deviceRegistered[id] = false;
+    server.send(200, "application/json", "{\"ok\":1}");
+    return;
+  }
+
+  bool discovered;
+  xSemaphoreTake(nodesMutex, portMAX_DELAY);
+  discovered = nodes[id].seen;
+  xSemaphoreGive(nodesMutex);
+  if (!discovered && !deviceRegistered[id]) {
+    server.send(409, "text/plain", "node has not been discovered by the hub");
+    return;
+  }
+
+  String name = server.hasArg("name") ? server.arg("name") : "";
+  name.trim();
+  if (!name.length()) name = "Node " + String(id);
+  if (name.length() > 24) {
+    server.send(400, "text/plain", "name must be 24 characters or fewer");
+    return;
+  }
+  for (size_t i = 0; i < name.length(); i++) {
+    if ((uint8_t)name[i] < 0x20 || (uint8_t)name[i] > 0x7E) {
+      server.send(400, "text/plain", "name must use printable ASCII characters");
+      return;
+    }
+  }
+
+  int parent = server.hasArg("parent") ? server.arg("parent").toInt() : 0;
+  if (parent < 0 || parent > MAX_NODES) {
+    server.send(400, "text/plain", "parent must be zero or a registered node ID");
+    return;
+  }
+  if (parent != 0) {
+    if (parent == id || !deviceRegistered[parent]) {
+      server.send(400, "text/plain", "parent must be a different registered node");
+      return;
+    }
+    int ancestor = parent;
+    for (int steps = 0; ancestor && steps <= MAX_NODES; steps++) {
+      if (ancestor == id) {
+        server.send(409, "text/plain", "parent change would create a hierarchy cycle");
+        return;
+      }
+      ancestor = deviceParent[ancestor];
+    }
+    if (ancestor) {
+      server.send(409, "text/plain", "existing hierarchy contains a cycle");
+      return;
+    }
+  }
+
+  bool saved = devicePrefs.putString(deviceRegistryKey('n', id).c_str(), name) > 0;
+  saved = devicePrefs.putUChar(deviceRegistryKey('p', id).c_str(), (uint8_t)parent) && saved;
+  saved = devicePrefs.putBool(deviceRegistryKey('r', id).c_str(), true) && saved;
+  if (!saved) {
+    server.send(500, "text/plain", "could not save device registry");
+    return;
+  }
+  strlcpy(deviceName[id], name.c_str(), sizeof(deviceName[id]));
+  deviceParent[id] = (uint8_t)parent;
+  deviceRegistered[id] = true;
+  server.send(200, "application/json", "{\"ok\":1}");
+}
+
 // ---------------------------------------------------------------------------
 //  Web server (its own task on core 0, so radio timing on core 1 is unaffected)
 // ---------------------------------------------------------------------------
+// The page is served straight from flash (send_P copies it out in small chunks, never the whole page into RAM).
+// Built with PlatformIO it goes out gzip-compressed (web_page_gz.h, generated from web_page.h at build time).
 void handleRoot() {
-  server.send(200, "text/html", INDEX_HTML);
+#if __has_include("web_page_gz.h")
+  server.sendHeader("Content-Encoding", "gzip");
+  server.send_P(200, "text/html", (PGM_P)INDEX_HTML_GZ, INDEX_HTML_GZ_LEN);
+#else
+  server.send_P(200, "text/html", INDEX_HTML);
+#endif
 }
 
 void handleApiTime() {
@@ -561,8 +735,8 @@ void handleApiNodes() {
 
   unsigned long now = millis();
   String j;
-  j.reserve(400 + MAX_NODES * 260);
-  char buf[448];
+  j.reserve(500 + MAX_NODES * 360);
+  char buf[512];
   snprintf(buf, sizeof(buf),
            "{\"cycle\":%u,\"polled\":%u,\"answered\":%u,\"retries\":%u,\"ms\":%u,\"timeout\":%d,"
            "\"sample\":%d,\"clock\":\"%s\",\"hubChip\":%.0f,\"hubHot\":%s,\"hubRadioResets\":%u,\"nodes\":[",
@@ -573,14 +747,22 @@ void handleApiNodes() {
   for (int id = 1; id <= MAX_NODES; id++) {
     NodeInfo& n = snap[id];
     if (!n.seen) continue;
+    char frequency[16], voltageThd[16], currentThd[16];
+    if (n.s.frequency_cHz == UINT16_MAX) strlcpy(frequency, "null", sizeof(frequency));
+    else snprintf(frequency, sizeof(frequency), "%.2f", n.s.frequency_cHz / 100.0f);
+    if (n.s.voltageThd_cPct == UINT16_MAX) strlcpy(voltageThd, "null", sizeof(voltageThd));
+    else snprintf(voltageThd, sizeof(voltageThd), "%.2f", n.s.voltageThd_cPct / 100.0f);
+    if (n.s.currentThd_cPct == UINT16_MAX) strlcpy(currentThd, "null", sizeof(currentThd));
+    else snprintf(currentThd, sizeof(currentThd), "%.2f", n.s.currentThd_cPct / 100.0f);
     snprintf(buf, sizeof(buf),
-             "%s{\"id\":%d,\"age\":%.1f,\"v\":%.2f,\"a\":%.2f,\"w\":%.1f,\"t\":%.2f,\"st\":%u,"
+             "%s{\"id\":%d,\"age\":%.1f,\"v\":%.2f,\"a\":%.2f,\"w\":%.1f,\"t\":%.2f,"
+             "\"freq\":%s,\"vthd\":%s,\"ithd\":%s,\"st\":%u,"
              "\"rssi\":%.1f,\"snr\":%.1f,\"nrssi\":%d,\"nsnr\":%.1f,"
              "\"polls\":%lu,\"replies\":%lu,\"rx\":%lu,\"lost\":%lu,\"backfilled\":%lu,"
              "\"backlog\":%u,\"buffered\":%u,\"chip\":%d,\"resets\":%u,\"held\":%lu,\"holdrej\":%lu,\"skipped\":%lu}",
              first ? "" : ",", id, (now - n.lastSeenMs) / 1000.0,
              n.s.voltage_cV / 100.0, n.s.current_cA / 100.0, n.s.power_dW / 10.0, n.s.temp_cC / 100.0,
-             n.s.status, n.rssi, n.snr, n.nodeRssi, n.nodeSnr,
+             frequency, voltageThd, currentThd, n.s.status, n.rssi, n.snr, n.nodeRssi, n.nodeSnr,
              (unsigned long)n.polls, (unsigned long)n.replies,
              (unsigned long)n.samplesRx, (unsigned long)n.sq.lost, (unsigned long)n.backfilled,
              nodeBacklog(n), n.buffered, n.chipTempC, n.radioResets,
@@ -756,6 +938,7 @@ void webTask(void* param) {
 void hubSetup() {
   nodesMutex = xSemaphoreCreateMutex();
   memset((void*)nodes, 0, sizeof(nodes));
+  loadDeviceRegistry();
   hubBootId = esp_random();
   histInit();
 
@@ -782,6 +965,8 @@ void hubSetup() {
 
   server.on("/", handleRoot);
   server.on("/api/nodes", handleApiNodes);
+  server.on("/api/devices", handleApiDevices);
+  server.on("/api/device", handleApiDevice);
   server.on("/api/history", handleApiHistory);
   server.on("/api/time", handleApiTime);
   server.on("/api/cmd", handleApiCmd);

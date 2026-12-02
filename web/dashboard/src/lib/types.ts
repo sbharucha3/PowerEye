@@ -8,6 +8,9 @@ export interface NodeInfo {
   a: number; // amps (line-equivalent)
   w: number; // watts
   t: number; // chip temperature at the node, deg C (sensor temp field)
+  freq: number | null; // voltage waveform frequency, Hz
+  vthd: number | null; // voltage total harmonic distortion, percent
+  ithd: number | null; // current total harmonic distortion, percent
   st: number; // status flags, see status.ts
   rssi: number; // hub's view of the node, dBm
   snr: number;

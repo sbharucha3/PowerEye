@@ -1,10 +1,10 @@
 # LoRa Star Network: XIAO ESP32-S3 + Wio-SX1262
 
-A hub-and-nodes LoRa sensor network. One **hub** polls up to **50 nodes** every **5 s**. Each node samples its sensors every **3 s** on a clock shared across the whole network, so readings from different nodes line up to the same timestamp. A phone or iPad connected to the hub's Wi-Fi shows live data and history, saves every sample, and exports CSV.
+A hub-and-nodes LoRa sensor network. One **hub** schedules polls every **1 s** for up to **8 nodes**. Each node samples its sensors every **1 s** on a clock shared across the whole network, so readings from different nodes line up to the same timestamp. The hub serves a self-contained website over its own Wi-Fi; a phone or iPad can view live readings, configure a node hierarchy and local alert thresholds, and archive and export history in its browser.
 
 Every board runs the **same firmware**. Whether a board is the hub or a node, and which node ID it has, is set over Serial and saved in flash.
 
-> **Status:** written but **not yet compiled or tested on hardware**. Expect to fix a few compile errors on the first build. Flash **one hub + one node** first, then scale up.
+> The website is embedded in the hub firmware and works locally without internet access. Browser-side alerts and history collection require the page to remain open; the browser does not receive reliable background push notifications from the hub's local HTTP address.
 
 ---
 
@@ -30,7 +30,7 @@ Every board runs the **same firmware**. Whether a board is the hub or a node, an
 3. **Board settings** (Tools menu):
    - Board: **XIAO_ESP32S3**
    - USB CDC On Boot: **Enabled**
-   - PSRAM: **OPI PSRAM** (required for 8 h of hub history; without it the hub keeps only ~5 min)
+   - PSRAM: **OPI PSRAM** (required for about 2 h 40 min of hub history; without it the hub keeps about 100 s)
    - Port: `/dev/cu.usbmodem…` (Mac) or `COMx` (Windows)
 4. **Open `lora_star/lora_star.ino`.** The folder **must** be named `lora_star`. The other files open as tabs.
 5. **Upload.** If the upload hangs or no port shows: hold **B (BOOT)**, plug in USB (or tap **R (RESET)**), release, then upload again and press **R** afterwards.
@@ -77,18 +77,19 @@ saved ID (for example, `NODE 1`) so boards can be identified at a glance.
 2. Open **http://192.168.4.1** in the browser.
 3. Opening the page **sets the hub's clock** from your device. Do this once after each hub boot, or set `STA_SSID`/`STA_PASS` so the hub gets the time from the internet (NTP) instead. eduroam is not supported.
 
-The page shows:
-- **Live table:** each node's values, signal quality in both directions, link %, data %, backlog, and chip temperature, plus an Identify button.
-- **Saved on this device:** the page saves every sample into the browser's local storage (IndexedDB) on that phone or iPad. Export as CSV (last 1 h / 24 h / 7 days / everything).
-- **History chart:** all nodes on one time axis, up to 24 h. Hover or drag to see every node's value at the same moment.
+The locally hosted page has **Home**, **Add**, **Alerts**, and **History** sections:
+- **Home / Power Map:** live readings and link statistics refresh every second. Click a node in the topology map to inspect it, expand link/sensor details, or edit its name, parent, and local alert targets. Configured voltage, current, frequency, and THD limits drive red out-of-range alerts; the selected node shows the measured value and allowed range, and a dismissible in-page popup appears once per new violation. Offline, trip, clipping, and overcurrent conditions remain independently visible. The system title can be edited by double-clicking it. Registered nodes stay visible while offline.
+- **Add:** register discovered nodes and name them for the map. Every device is a node; optionally choose **No parent** or another registered node to build the map hierarchy. All nodes use the same circular map marker.
+- **Alerts:** set per-node voltage/current targets with an editable tolerance (default ±5%), a frequency band, and separate maximum voltage/current THD percentages. Alert targets and history are local to this phone/browser. The node's built-in 120 V nominal band is shown on its OLED only; browser out-of-range alerts use the limits configured here.
+- **History:** while open, the page syncs hub samples into this device's IndexedDB archive. View the last 24 hours or all locally archived time, and download CSV for either range. The archive is per-browser and collecting stops when the page is closed.
 
 **Keeping data safe on iPhone/iPad:**
 - **Add the page to your Home Screen** (Share → Add to Home Screen). Safari can otherwise delete site data after about 7 days without a visit.
 - **Settings → Display → Auto-Lock → Never** if you want live saving with no gaps.
-- If the page closes, it catches up on reopening from the hub's 8 h buffer.
+- If the page closes, it can catch up on reopening only for samples still in the hub's in-memory history (about 2 h 40 min with PSRAM at 1 s sampling); hub history is lost on reboot.
 - Turn off Auto-Join for other nearby Wi-Fi networks, because iOS may leave a network that has no internet.
 - **Export CSV regularly.** The browser storage is not a backup.
-- Expect roughly 30–40 MB of storage per day for 50 nodes at 3 s.
+- Keep regular CSV exports as a backup. Browser storage is not a backup.
 
 **CSV format** (one row per node per timestamp; pivot on `epoch_ms` to put nodes side by side):
 ```
@@ -100,7 +101,7 @@ time_utc,epoch_ms,node,voltage_V,current_A,power_W,temp_C,status
 ## How it works
 
 ```
-Every 5 s cycle:
+Every 1 s cycle:
  hub -> POLL(node 1, network clock, "samples I already have")  -> node 1 -> REPLY(newest + missing samples)
  hub -> POLL(node 2, ...)                                       -> node 2 -> REPLY(...)
  ...  then retries for nodes that didn't answer, while time remains
@@ -110,17 +111,19 @@ Every 5 s cycle:
 - **Discovery.** Each cycle the hub also tries `DISCOVERY_PER_CYCLE` unused IDs (default 1), so new nodes join automatically within MAX_NODES cycles. Each empty probe costs a poll plus a full reply timeout (~73 ms), so keep this low.
 - **Shared clock.** Every poll carries the hub's clock, and nodes sync to within a few ms. All nodes sample on the same `SAMPLE_MS` grid, so timestamps match exactly across nodes.
 - **Cycle phase.** Hub cycles start `CYCLE_PHASE_MS` (5 ms) after a grid tick (`CYCLE_MS` and `SAMPLE_MS` must divide one another), and a node takes any due sample right before it replies. A fresh sample therefore reaches the hub in roughly one poll's time plus its position in the poll order, instead of waiting a random part of a cycle (measured before this change: ~200 ms at a 500 ms cycle, ~705 ms at 1000 ms).
-- **Node logging and backfill.** Each node keeps 1 h of samples in RAM. Each poll tells the node what the hub already has, and the reply carries the newest sample plus the oldest missing ones. Gaps of up to ~3 min (64 samples) are recovered automatically, and the full hour is available via `dump`.
-- **Send-on-delta (hold runs).** When a node's values have not changed it does not repeat them: if the hub's poll carries `POLL_FLAG_HOLD_OK` (hub has no gaps and knows the value and time of its newest contiguous sample R), the reply is a `0xD4` packet with a 1-byte "samples R+1..R+k hold the same values as R" marker (k up to 255, so a 64-sample constant backlog is recovered in one reply instead of ~22). Held means: identical `status`, voltage/current/whole-degree temperature within `HOLD_DV_CV` / `HOLD_DI_CA` / `HOLD_DT_C` of R (always compared with R, never chained), and sampled on time (a clock realign ends the run). The hub fills history, charts and CSV with R's values at the grid times, so there are no gaps; `table` and `/api/nodes` show a `held` count. Defaults 0.2 V / 0.03 A / 1 °C sit inside the isolation amplifiers' ±0.2% gain error, so a held value is as good as a fresh one within the sensor's own accuracy; `HOLD_DV_CV`/`HOLD_DI_CA`/`HOLD_DT_C` = 0 gives exact repeats only (rarely triggers, since readings jitter by a few hundredths); `HOLD_ENABLE 0` restores the previous behaviour. Same setting on hub and nodes.
+- **Node logging and backfill.** Each node keeps 1200 samples (about 20 min at 1 s) in RAM. Each poll tells the node what the hub already has, and the reply carries the newest sample plus older missing ones. Gaps of up to 64 samples (about 64 s) are recovered automatically, and the node buffer is available via `dump`.
+- **Send-on-delta (hold runs).** When a node's values have not changed it does not repeat them: if the hub's poll carries `POLL_FLAG_HOLD_OK` (hub has no gaps and knows the value and time of its newest contiguous sample R), the reply is a `0xD6` packet with a 1-byte "samples R+1..R+k hold the same values as R" marker (k up to 255, so a 64-sample constant backlog is recovered in one reply instead of ~22). Held means: identical `status`, voltage/current/whole-degree temperature within `HOLD_DV_CV` / `HOLD_DI_CA` / `HOLD_DT_C` of R (always compared with R, never chained), and sampled on time (a clock realign ends the run). The hub fills history, charts and CSV with R's values at the grid times, so there are no gaps; `table` and `/api/nodes` show a `held` count. Defaults 0.2 V / 0.03 A / 1 °C sit inside the isolation amplifiers' ±0.2% gain error, so a held value is as good as a fresh one within the sensor's own accuracy; `HOLD_DV_CV`/`HOLD_DI_CA`/`HOLD_DT_C` = 0 gives exact repeats only (rarely triggers, since readings jitter by a few hundredths); `HOLD_ENABLE 0` restores the previous behaviour. Same setting on hub and nodes.
 - **Priority polling.** To save airtime, a healthy node is polled only every `POLL_HEALTHY_EVERY`-th cycle (default 1 = OFF: every node every cycle, because latency comes first; set 2 to trade up to one cycle of extra delay for healthy nodes against half their airtime). Healthy means: tracked by the hub, answered its last poll, no backlog, latest status exactly "good" (bit0 only; bad, trip, no-input or unknown are never healthy), status unchanged in its last reply, and no command pending for it. Healthy nodes are polled on their own phase, `(cycle + id) % POLL_HEALTHY_EVERY == 0`, so they spread over the cycles instead of all landing in one; a node not polled for `POLL_HEALTHY_EVERY` cycles is polled regardless. Every other known node is polled every cycle, with the usual same-cycle retries; discovery probing is unchanged. Skipped nodes are not counted as missed (no `failStreak`, no `missed:` entry, and a cycle with no polls does not count toward the hub radio reset). The decision is the pure function `pollDue()` in `pollsched.h`. Cost: a healthy node's newest sample reaches the hub up to `POLL_HEALTHY_EVERY` cycles late (the samples themselves are not lost: each poll brings back everything since the last one). The build checks that one reply can carry the samples of a skip interval (`MAX_PER_REPLY * SAMPLE_MS > POLL_HEALTHY_EVERY * CYCLE_MS`) and that the node's "not polled" / link / radio-reset timers (`NODE_LINK_MS`, `NODE_SILENT_MS_REINIT`) leave room for the longer interval. `table` and `/api/nodes` show a per-node `skipped` count, and the `[HUB] cycle` log line ends with ` | skipped N` when N > 0 (hub `PERF` has `skip_n`). In that line, `A/K answered` counts only the K known nodes polled that cycle, so skipped nodes don't look like misses (with `POLL_HEALTHY_EVERY 1`, K is every known node, as before).
-- **Hub history.** About 8 h for all nodes in PSRAM, served to the phone and exportable at `/history.csv`.
+- **Hub history.** Up to 9600 one-second slots (about 2 h 40 min) with PSRAM, or about 100 s without it. The phone periodically copies this in-memory data into its own browser archive.
+- **Frequency and THD.** Each node fits its 0.6 s voltage/current window (`WaveformAnalysis.cpp`) for line frequency and voltage/current THD; they travel in every sample (15-byte samples, reply types `0xD5`/`0xD6`; `0xFFFF` = not available) and are part of the hold rule (`HOLD_DF_CHZ`, `HOLD_DTHD_CPCT`). The fit's cost per window shows as `ana_us_max` in the node's `PERF` line.
+- **Web page.** Edit `web_page.h` as before. The PlatformIO build gzips it (`scripts/gzip_web_page.py` → generated, git-ignored `web_page_gz.h`) and the hub serves it from flash with `Content-Encoding: gzip`: ~17.5 KB instead of ~62 KB per load, and no RAM copy of the page.
 - **Self-recovery.**
   - A watchdog reboots the board if the code hangs for 10 s.
   - The radio is reset after repeated TX errors, after 6 cycles with no replies (hub), or after 60 s without being polled (node).
   - The hub restarts its Wi-Fi if it drops, and lowers Wi-Fi power if its chip goes over 75 °C.
   - On boot, each board prints why it last reset (watchdog, brownout or crash).
 
-**Radio:** 915 MHz, SF7, 500 kHz BW, CR 4/5, 22 dBm. Packets take about 15–28 ms on air. Polling 50 nodes takes about 2 s of each 5 s cycle, and the rest is for retries. Both the hub and the nodes print the real timing at boot and warn if the network won't fit.
+**Radio:** 915 MHz, SF7, 500 kHz BW, CR 4/5, 10 dBm bench setting. The hub schedules a 1 s cycle and retries unanswered nodes when time allows. Both the hub and the nodes print the real timing at boot and warn if the network won't fit.
 
 ---
 
@@ -139,7 +142,7 @@ Every 5 s cycle:
 | `node.ino` | Sampling, ring buffer, poll replies, **`readSensors()`** |
 | `web_page.h` | The web page (HTML/JS, self-contained, no internet needed) |
 
-**Hub web API:** `/api/nodes` (live), `/api/sync?from=<slot>` (phone sync), `/api/history?m=w&min=60` (chart data), `/history.csv?min=480`, `/api/time?ms=<epoch>`, `/api/cmd?id=<n|all>&c=identify|reboot`.
+**Hub web API:** `/api/nodes` (live, including frequency and voltage/current THD where available), `/api/devices` and `/api/device` (map registry), `/api/sync?from=<slot>` (phone archive sync), `/api/history?m=w&min=60` (hub history data), `/history.csv?min=480`, `/api/time?ms=<epoch>`, `/api/cmd?id=<n|all>&c=identify|reboot`.
 
 ---
 
@@ -150,13 +153,13 @@ Every 5 s cycle:
 | `SF` | 7 | +1 gives about +2.5 dB range but 2× airtime, so about half as many nodes per cycle |
 | `BW_KHZ` | 500 | Lower gives more range but more airtime (125 kHz runs into US channel-hopping rules) |
 | `TX_POWER` | 22 dBm | Max. Lower saves power. |
-| `MAX_NODES` | 50 | More nodes need more of each cycle |
-| `CYCLE_MS` | 5000 | Longer leaves room for more nodes or slower radio settings |
-| `SAMPLE_MS` | 3000 | Faster sampling needs a higher `MAX_PER_REPLY` (the build checks this) |
-| `POLL_HEALTHY_EVERY` | 2 | Healthy nodes are polled every Nth cycle (1 = all, every cycle). Saves airtime; their newest sample is up to N cycles old at the hub. The build checks it against `MAX_PER_REPLY` and the node timers |
+| `MAX_NODES` | 8 | More nodes need more of each cycle |
+| `CYCLE_MS` | 500 | Longer leaves room for more nodes or slower radio settings; must divide `SAMPLE_MS` (or be a multiple of it) |
+| `SAMPLE_MS` | 1000 | Faster sampling needs a higher `MAX_PER_REPLY` (the build checks this) |
+| `POLL_HEALTHY_EVERY` | 1 | Healthy nodes are polled every Nth cycle (1 = all, every cycle). Saves airtime; their newest sample is up to N cycles old at the hub. The build checks it against `MAX_PER_REPLY` and the node timers |
 | `MAX_TRIES` | 3 | Retries per node per cycle |
-| `BUFFER_SAMPLES` | 1200 | Node history (1 h at 3 s) |
-| `HISTORY_SLOTS` | 9600 | Hub history (8 h at 3 s, ~5.8 MB PSRAM) |
+| `BUFFER_SAMPLES` | 1200 | Node history (20 min at 1 s) |
+| `HISTORY_SLOTS` | 9600 | Hub history (2 h 40 min at 1 s, ~5.8 MB PSRAM) |
 | `HUB_WIFI_TX_POWER` | 11 dBm | Raise to `WIFI_POWER_15dBm` if the page drops out |
 | `HUB_CPU_MHZ` / `NODE_CPU_MHZ` | 160 / 80 | The ESP32-S3 only supports 240, 160 or 80 |
 | `REPLY_TIMEOUT_MARGIN_MS` | 10 | Extra wait for a reply beyond its airtime |
@@ -200,7 +203,7 @@ Example (made-up values, hub):
 | `loop_cpu_pct` | `loop_busy_pct` minus the time `radio.transmit()` blocks for the TX airtime (lora_star only): the real CPU share |
 | `sense_busy_pct`, `sense_max_us` | Sense task (core 0) time awake (from a DRDY/timeout wake to waiting again); worst stretch (the end-of-window RMS + LEDs + OLED counts as one) |
 | `adc_drdy`, `adc_frames`, `adc_miss` | DRDY interrupts, frames actually read, `max(0, drdy - frames)` (samples lost while the task was busy) |
-| `rms_us_max`, `oled_us_max`, `led_us_max` | Worst window RMS compute, `drawRows()`, `ledTick()` |
+| `rms_us_max`, `oled_us_max`, `led_us_max`, `ana_us_max` | Worst window RMS compute, `drawRows()`, `ledTick()`, waveform analysis (frequency + THD) |
 | `web_busy_pct`, `web_max_us` | Hub only: time inside `server.handleClient()` |
 | `heap`, `heap_min`, `heap_blk`, `psram` | Free heap, lowest free heap ever, largest free 8-bit block, free PSRAM (if present) |
 | `stk_loop`, `stk_sense`, `stk_web` | Minimum free stack ever, in bytes (ESP-IDF FreeRTOS `uxTaskGetStackHighWaterMark` already returns bytes) |
@@ -217,7 +220,7 @@ Example (made-up values, hub):
 ## To do / next steps
 
 - [ ] **First compile and hardware test** (1 hub + 1 node, then 3–5 nodes)
-- [ ] Replace the placeholder `readSensors()` in `node.ino` with real sensor reads, and update `SensorData` in `protocol.h` if the fields change
+- [ ] Calibrate the real sensing front-end before treating its line-equivalent voltage/current and harmonic measurements as production values
 - [ ] Range test outdoors and indoors; tune `SF` / antenna placement
 - [ ] Optional: persist hub history to flash or microSD so it survives hub power loss
 - [ ] Optional: battery operation and sleep on nodes

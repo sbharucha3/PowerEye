@@ -72,12 +72,13 @@ void test_seq_far_old_rejected() {
 
 // ----------------------------------------------------------------------------------------- hold runs
 static Stored mk(uint16_t seq, uint16_t v = 23000, int16_t a = 500, int16_t t = 3000, uint8_t st = 1, int32_t dt = 0) {
-  Stored s; s.seq = seq; s.tLocalMs = 100000 + (uint32_t)seq * SAMPLE_MS + dt;
+  Stored s{}; s.seq = seq; s.tLocalMs = 100000 + (uint32_t)seq * SAMPLE_MS + dt;
   s.d.voltage_cV = v; s.d.current_cA = a; s.d.temp_cC = t; s.d.status = st; s.d.power_dW = 0;
+  s.d.frequency_cHz = 6000; s.d.voltageThd_cPct = 300; s.d.currentThd_cPct = 1500;
   return s;
 }
-static const HoldBands B0 = {0, 0, 0};
-static const HoldBands B1 = {50, 5, 1};
+static const HoldBands B0 = {0, 0, 0, 0, 0};
+static const HoldBands B1 = {50, 5, 1, 2, 20};
 
 struct Vec {
   std::vector<Stored> v; uint16_t first = 1;
@@ -94,6 +95,17 @@ static uint8_t run(const Vec& x, uint16_t base, const HoldBands& b, unsigned max
   return holdRunLength(*x(base), base, base + 1, maxLen, b, x);
 }
 
+void test_hold_frequency_thd() {
+  Vec x = series(1, 4);
+  TEST_ASSERT_EQUAL_UINT8(3, run(x, 1, B1));
+  x.v[1].d.frequency_cHz = 6002; TEST_ASSERT_EQUAL_UINT8(3, run(x, 1, B1));          // 0.02 Hz: inside
+  x.v[1].d.frequency_cHz = 6003; TEST_ASSERT_EQUAL_UINT8(0, run(x, 1, B1));          // 0.03 Hz: breaks
+  x.v[1].d.frequency_cHz = 6000; x.v[2].d.voltageThd_cPct = 321; TEST_ASSERT_EQUAL_UINT8(1, run(x, 1, B1));
+  x.v[2].d.voltageThd_cPct = 300; x.v[3].d.currentThd_cPct = 1480; TEST_ASSERT_EQUAL_UINT8(3, run(x, 1, B1));
+  x.v[3].d.currentThd_cPct = SENSOR_NA; TEST_ASSERT_EQUAL_UINT8(2, run(x, 1, B1));  // n/a vs value: breaks
+  for (auto& st : x.v) st.d.currentThd_cPct = SENSOR_NA;
+  TEST_ASSERT_EQUAL_UINT8(3, run(x, 1, B1));                                          // n/a matches n/a
+}
 void test_hold_exact_repeats() {
   Vec x = series(1, 11);
   TEST_ASSERT_EQUAL_UINT8(10, run(x, 1, B0));
@@ -191,7 +203,7 @@ struct Sim {
   // node samples (called once per second of simulated time)
   uint8_t statusAt(uint16_t) { return 1; }
   void sample(uint16_t v, int16_t a, int16_t t, uint8_t st, int32_t jitterMs = 0) {
-    Stored s; s.seq = (uint16_t)(ring.size() + 1); s.tLocalMs = 1000u * s.seq + jitterMs;
+    Stored s{}; s.seq = (uint16_t)(ring.size() + 1); s.tLocalMs = 1000u * s.seq + jitterMs;
     s.d.voltage_cV = v; s.d.current_cA = a; s.d.temp_cC = t; s.d.status = st; s.d.power_dW = 0;
     ring.push_back(s);
   }
@@ -454,5 +466,6 @@ int main() {
   RUN_TEST(test_e2e_rejected_hold_still_recovers);
   RUN_TEST(test_e2e_hub_restart_and_fresh);
   RUN_TEST(test_e2e_hold_disabled_by_hub);
+  RUN_TEST(test_hold_frequency_thd);
   return UNITY_END();
 }

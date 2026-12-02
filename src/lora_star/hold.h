@@ -4,6 +4,7 @@
 //
 //  A hold run relative to a base sample B covers seqs F..F+k-1 (F = haveSeq+1) such that for every covered s:
 //    status(s) == status(B); |V(s)-V(B)| <= dv; |I(s)-I(B)| <= di; |wholeC(s)-wholeC(B)| <= dt;
+//    frequency within df and both THDs within dthd (n/a only matches n/a);
 //    |tLocal(s) - tLocal(B) - (s-B)*SAMPLE_MS| <= SAMPLE_MS/4   (a clock realign breaks the run)
 //  Always compared against B (not chained), so the error stays within the deadband.
 //
@@ -17,8 +18,14 @@
 #include "config.h"
 #include "sample.h"
 
-struct HoldBands { int dv, di, dt; };
-inline HoldBands holdBandsDefault() { return HoldBands{HOLD_DV_CV, HOLD_DI_CA, HOLD_DT_C}; }
+struct HoldBands { int dv, di, dt, df, dthd; };
+inline HoldBands holdBandsDefault() { return HoldBands{HOLD_DV_CV, HOLD_DI_CA, HOLD_DT_C, HOLD_DF_CHZ, HOLD_DTHD_CPCT}; }
+
+// Optional value (SENSOR_NA = not available): n/a matches only n/a, otherwise within the band
+inline bool optWithin(uint16_t a, uint16_t b, int band) {
+  if (a == SENSOR_NA || b == SENSOR_NA) return a == b;
+  return abs((int)a - (int)b) <= band;
+}
 
 // Whole degrees as sent on the wire (rounded, clamped)
 inline int wholeDegrees(int16_t temp_cC) {
@@ -33,6 +40,9 @@ inline bool holdMatches(const Stored& base, const Stored& s, uint16_t dist, cons
   if (abs((int)s.d.voltage_cV - (int)base.d.voltage_cV) > b.dv) return false;
   if (abs((int)s.d.current_cA - (int)base.d.current_cA) > b.di) return false;
   if (abs(wholeDegrees(s.d.temp_cC) - wholeDegrees(base.d.temp_cC)) > b.dt) return false;
+  if (!optWithin(s.d.frequency_cHz, base.d.frequency_cHz, b.df)) return false;
+  if (!optWithin(s.d.voltageThd_cPct, base.d.voltageThd_cPct, b.dthd)) return false;
+  if (!optWithin(s.d.currentThd_cPct, base.d.currentThd_cPct, b.dthd)) return false;
   int64_t dtMs = (int32_t)(s.tLocalMs - base.tLocalMs);
   int64_t err = dtMs - (int64_t)dist * SAMPLE_MS;
   return llabs(err) <= SAMPLE_MS / 4;

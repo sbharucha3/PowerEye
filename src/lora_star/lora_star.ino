@@ -42,6 +42,9 @@
 #include "pollsched.h"  // priority polling decisions (pure logic, unit-tested)
 #include "nodesel.h"   // hold + reply selection (pure logic, unit-tested)
 #include "web_page.h"
+#if __has_include("web_page_gz.h")
+#include "web_page_gz.h"   // generated at build time by scripts/gzip_web_page.py
+#endif
 
 SX1262 radio = new Module(LORA_NSS, LORA_DIO1, LORA_RST, LORA_BUSY, SPI);
 Preferences prefs;

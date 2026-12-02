@@ -8,7 +8,9 @@
 // Wire format v2 (see codec.h). Old v1 firmware used 0xA1 / 0xD2; the new type bytes make
 // old and new firmware ignore each other's packets instead of misparsing them.
 // PKT_REPLY2_HOLD = a reply that also carries a hold run (see hold.h): same header plus one holdLen byte.
-enum : uint8_t { PKT_POLL2 = 0xA2, PKT_REPLY2 = 0xD3, PKT_REPLY2_HOLD = 0xD4 };
+// Reply types 0xD5/0xD6 carry 15-byte samples (with frequency and THD). The earlier 9-byte layout used
+// 0xD3/0xD4; a hub rejects those, so a node on old firmware shows up as not answering instead of misparsing.
+enum : uint8_t { PKT_POLL2 = 0xA2, PKT_REPLY2 = 0xD5, PKT_REPLY2_HOLD = 0xD6 };
 
 // ---------- Hub -> node commands (carried in that node's poll) ----------
 enum : uint8_t { CMD_NONE = 0, CMD_IDENTIFY = 1, CMD_REBOOT = 2 };

@@ -4,6 +4,7 @@
 #include <U8g2lib.h>
 #include <math.h>
 #include "esp_timer.h"
+#include "WaveformAnalysis.h"
 
 namespace pe {
 namespace {
@@ -25,16 +26,19 @@ const double GAIN_V = 2.0, GAIN_I = 8.2;       // AMC3330 / AMC3301
 const double DIV_RATIO = 499.0;                // mains-build divider (996k + 2k) / 2k
 const double SHUNT_OHM = 0.002;
 
-// ---------- signal limits ----------
-const float V_LO = 108.0f, V_HI = 132.0f;      // good band: 120 V +/- 10%
+// ---------- local OLED guidance ----------
+const float V_LO = 108.0f, V_HI = 132.0f;      // nominal 120 V +/- 10%; browser limits are per-node
 const float I_MAX = 15.0f;                     // above this: bad (15 A design limit)
 const float I_MAX_CLEAR = 14.7f;               // hysteresis: must fall below this to go good again
 const double NO_INPUT_EVM_V = 0.020;           // below 20 mV RMS at the voltage EVM = nothing connected
 
 const int N_SAMPLES = 2400;                    // 0.6 s at 4 kSPS = 36 cycles of 60 Hz
+const float SAMPLES_PER_SECOND = 4000.0f;
 
 SPIClass adcSpi(HSPI);                         // the radio owns the global SPI (FSPI)
 U8G2_SSD1309_128X64_NONAME0_F_HW_I2C oled(U8G2_R0, U8X8_PIN_NONE);
+float voltageSamples[N_SAMPLES];
+float currentSamples[N_SAMPLES];
 
 TaskHandle_t taskH = nullptr;
 portMUX_TYPE mux = portMUX_INITIALIZER_UNLOCKED;
@@ -48,7 +52,7 @@ bool showNodeLabel = false;
 
 // ---------- perf counters (see perfSnapshot) ----------
 portMUX_TYPE perfMux = portMUX_INITIALIZER_UNLOCKED;
-struct PerfAcc { uint64_t busyUs; uint32_t maxUs, rmsMaxUs, oledMaxUs, ledMaxUs; } perfAcc = {};
+struct PerfAcc { uint64_t busyUs; uint32_t maxUs, rmsMaxUs, oledMaxUs, ledMaxUs, anaMaxUs; } perfAcc = {};
 volatile uint32_t perfDrdy = 0;     // written only by the DRDY ISR
 volatile uint32_t perfFrames = 0;   // written only by the sense task
 uint32_t perfDrdyBase = 0, perfFramesBase = 0;   // touched only by perfSnapshot()
@@ -289,7 +293,7 @@ void senseTask(void *) {
   for (;;) {
     if (!adcOk) {                                   // retry every 2 s, show the fault meanwhile
       cur.adcOk = false; cur.state = SIG_NO_INPUT;
-      { int64_t tOled = esp_timer_get_time(); drawRows(cur, true); perfMaxOf(&PerfAcc::oledMaxUs, tOled); }
+      if (oledReady(millis())) { int64_t tOled = esp_timer_get_time(); drawRows(cur, true); perfMaxOf(&PerfAcc::oledMaxUs, tOled); }
       for (int i = 0; i < 20; i++) { ledTick(SIG_NO_INPUT, true); vTaskDelay(pdMS_TO_TICKS(100)); }
       adcOk = adcInit();
       continue;
@@ -311,6 +315,8 @@ void senseTask(void *) {
       adcFrame(0x0000, rx);
       perfFrames = perfFrames + 1;
       int32_t c0 = s24(rx + 3), c1 = s24(rx + 6);
+      voltageSamples[n] = (float)c0 * (float)(LSB_V / GAIN_V * DIV_RATIO);
+      currentSamples[n] = (float)c1 * (float)(LSB_V / GAIN_I / SHUNT_OHM);
       s0 += c0; q0 += (double)c0 * c0; s1 += c1; q1 += (double)c1 * c1;
       if (c0 < mn0) mn0 = c0; if (c0 > mx0) mx0 = c0;
       if (c1 < mn1) mn1 = c1; if (c1 > mx1) mx1 = c1;
@@ -341,13 +347,23 @@ void senseTask(void *) {
     static bool wasActive = false;
     if (!noInput) wasActive = true;
     if (noInput)                         st = (wasActive && iLine < 0.5f) ? SIG_TRIP : SIG_NO_INPUT;
-    else if (!clip && vLine >= V_LO && vLine <= V_HI && !iHigh) st = SIG_GOOD;
+    else if (!clip && !iHigh)              st = SIG_GOOD; // per-node voltage limits are evaluated by the browser
     else                                 st = SIG_BAD;
 
     cur.valid = true; cur.adcOk = true; cur.state = st;
     cur.vEvmMv = (float)(vEvm * 1e3); cur.iEvmMv = (float)(iEvm * 1e3);
     cur.vLine = noInput ? 0 : vLine;  cur.iLine = noInput ? 0 : iLine;
     if (noInput) { cur.vEvmMv = 0; cur.iEvmMv = 0; }
+    WaveformMetrics metrics;
+    int64_t tAna = esp_timer_get_time();
+    analyzeWaveforms(voltageSamples, currentSamples, N_SAMPLES, SAMPLES_PER_SECOND, metrics);
+    perfMaxOf(&PerfAcc::anaMaxUs, tAna);
+    cur.frequencyValid = metrics.frequencyValid;
+    cur.voltageThdValid = metrics.voltageThdValid;
+    cur.currentThdValid = metrics.currentThdValid;
+    cur.frequencyHz = metrics.frequencyHz;
+    cur.voltageThdPct = metrics.voltageThdPct;
+    cur.currentThdPct = metrics.currentThdPct;
     cur.seq = ++seq;
 
     portENTER_CRITICAL(&mux);
@@ -395,6 +411,7 @@ void perfSnapshot(PerfStats &out, bool reset) {
   portENTER_CRITICAL(&perfMux);
   out.busyUs = perfAcc.busyUs; out.maxUs = perfAcc.maxUs;
   out.rmsMaxUs = perfAcc.rmsMaxUs; out.oledMaxUs = perfAcc.oledMaxUs; out.ledMaxUs = perfAcc.ledMaxUs;
+  out.anaMaxUs = perfAcc.anaMaxUs;
   if (reset) perfAcc = {};
   portEXIT_CRITICAL(&perfMux);
   uint32_t d = perfDrdy, f = perfFrames;

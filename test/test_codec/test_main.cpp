@@ -98,6 +98,8 @@ static ReplyMsg mkReply(int count) {
     r.smp[i].ageMs = 400 + 1000 * i;
     r.smp[i].d.voltage_cV = 12000 + i; r.smp[i].d.current_cA = -150 * (i + 1);
     r.smp[i].d.temp_cC = 3700 + i * 100; r.smp[i].d.status = 1 + i;
+    r.smp[i].d.frequency_cHz = i == 2 ? SENSOR_NA : 6001 + i;
+    r.smp[i].d.voltageThd_cPct = 123 + i; r.smp[i].d.currentThd_cPct = i == 1 ? SENSOR_NA : 4567;
     r.smp[i].d.power_dW = 0;
   }
   return r;
@@ -108,7 +110,7 @@ void test_reply_roundtrip() {
     ReplyMsg r = mkReply(n), q;
     uint8_t b[REPLY_MAX_BYTES];
     size_t len = encodeReply(r, b);
-    TEST_ASSERT_EQUAL(13 + 9 * n, len);
+    TEST_ASSERT_EQUAL(13 + 15 * n, len);
     TEST_ASSERT_TRUE(decodeReply(b, len, q));
     TEST_ASSERT_EQUAL_UINT8(r.id, q.id);
     TEST_ASSERT_EQUAL_UINT16(r.bootId, q.bootId);
@@ -123,12 +125,15 @@ void test_reply_roundtrip() {
       TEST_ASSERT_EQUAL_UINT16(r.smp[i].seq, q.smp[i].seq);
       TEST_ASSERT_EQUAL_UINT32(r.smp[i].ageMs, q.smp[i].ageMs);
       TEST_ASSERT_EQUAL_UINT16(r.smp[i].d.voltage_cV, q.smp[i].d.voltage_cV);
+      TEST_ASSERT_EQUAL_UINT16(r.smp[i].d.frequency_cHz, q.smp[i].d.frequency_cHz);
+      TEST_ASSERT_EQUAL_UINT16(r.smp[i].d.voltageThd_cPct, q.smp[i].d.voltageThd_cPct);
+      TEST_ASSERT_EQUAL_UINT16(r.smp[i].d.currentThd_cPct, q.smp[i].d.currentThd_cPct);
       TEST_ASSERT_EQUAL_INT16(r.smp[i].d.current_cA, q.smp[i].d.current_cA);
       TEST_ASSERT_EQUAL_INT16(r.smp[i].d.temp_cC, q.smp[i].d.temp_cC);
       TEST_ASSERT_EQUAL_UINT8(r.smp[i].d.status, q.smp[i].d.status);
     }
   }
-  TEST_ASSERT_EQUAL(41, REPLY_MAX_BYTES);   // 13 header + 1 hold byte + 3 x 9
+  TEST_ASSERT_EQUAL(59, REPLY_MAX_BYTES);   // 13 header + 1 hold byte + 3 x 15
 }
 
 static ReplySample rt(const ReplySample& s, uint16_t newest) {
@@ -206,7 +211,7 @@ void test_reply_rejects() {
   TEST_ASSERT_FALSE(decodeReply(b, REPLY_HDR_BYTES - 1, q));
   TEST_ASSERT_FALSE(decodeReply(b, 0, q));
   memcpy(c, b, n); c[n] = 0; TEST_ASSERT_FALSE(decodeReply(c, n + 1, q));   // trailing byte
-  for (size_t extra = 1; extra < 9; extra++) {
+  for (size_t extra = 1; extra < SAMPLE_BYTES; extra++) {
     memcpy(c, b, n); memset(c + n, 0, extra);
     TEST_ASSERT_FALSE(decodeReply(c, n + extra, q));
   }
@@ -222,25 +227,25 @@ void test_reply_rejects() {
   TEST_ASSERT_EQUAL_UINT8(0, q.count);
 }
 
-// ---- hold replies (type 0xD4) ----
-void test_reply_plain_is_d3_unchanged() {
+// ---- hold replies (type 0xD6) ----
+void test_reply_plain_layout() {
   for (int n = 0; n <= MAX_PER_REPLY; n++) {
     ReplyMsg r = mkReply(n); uint8_t b[REPLY_MAX_BYTES];
     size_t len = encodeReply(r, b);
-    TEST_ASSERT_EQUAL(13 + 9 * n, len);
-    TEST_ASSERT_EQUAL_UINT8(0xD3, b[0]);
+    TEST_ASSERT_EQUAL(13 + 15 * n, len);
+    TEST_ASSERT_EQUAL_UINT8(0xD5, b[0]);
   }
-  // byte-exact layout of a 1-sample plain reply (identical to the pre-hold format)
+  // byte-exact layout of a 1-sample plain reply
   ReplyMsg r = mkReply(1); uint8_t b[REPLY_MAX_BYTES]; encodeReply(r, b);
-  const uint8_t want[] = {0xD3, NET_ID, 5, 0xEF, 0xBE, 0xE8, 0x03, 0xB0, 0x04, (uint8_t)-97, (uint8_t)-22, 41, 2,
-                          0, 20, 0, 0xE0, 0x2E, 0x6A, 0xFF, 37, 1};
+  const uint8_t want[] = {0xD5, NET_ID, 5, 0xEF, 0xBE, 0xE8, 0x03, 0xB0, 0x04, (uint8_t)-97, (uint8_t)-22, 41, 2,
+                          0, 20, 0, 0xE0, 0x2E, 0x6A, 0xFF, 0x71, 0x17, 123, 0, 0xD7, 0x11, 37, 1};
   TEST_ASSERT_EQUAL_UINT8_ARRAY(want, b, sizeof(want));
 }
 void test_reply_hold_only_roundtrip() {
   ReplyMsg r = mkReply(0), q; r.holdLen = 64; uint8_t b[REPLY_MAX_BYTES];
   size_t len = encodeReply(r, b);
   TEST_ASSERT_EQUAL(14, len);
-  TEST_ASSERT_EQUAL_UINT8(0xD4, b[0]);
+  TEST_ASSERT_EQUAL_UINT8(0xD6, b[0]);
   TEST_ASSERT_EQUAL_UINT8(64, b[13]);
   TEST_ASSERT_TRUE(decodeReply(b, len, q));
   TEST_ASSERT_EQUAL_UINT8(64, q.holdLen); TEST_ASSERT_EQUAL_UINT8(0, q.count);
@@ -251,7 +256,7 @@ void test_reply_hold_with_samples() {
   for (int n = 1; n <= MAX_PER_REPLY; n++) {
     ReplyMsg r = mkReply(n), q; r.holdLen = 255; uint8_t b[REPLY_MAX_BYTES];
     size_t len = encodeReply(r, b);
-    TEST_ASSERT_EQUAL(14 + 9 * n, len);
+    TEST_ASSERT_EQUAL(14 + 15 * n, len);
     TEST_ASSERT_TRUE(len <= REPLY_MAX_BYTES);
     TEST_ASSERT_TRUE(decodeReply(b, len, q));
     TEST_ASSERT_EQUAL_UINT8(255, q.holdLen); TEST_ASSERT_EQUAL_UINT8(n, q.count);
@@ -261,23 +266,23 @@ void test_reply_hold_with_samples() {
       TEST_ASSERT_EQUAL_UINT8(r.smp[i].d.status, q.smp[i].d.status);
     }
   }
-  TEST_ASSERT_EQUAL(14 + 9 * MAX_PER_REPLY, REPLY_MAX_BYTES);
+  TEST_ASSERT_EQUAL(14 + 15 * MAX_PER_REPLY, REPLY_MAX_BYTES);
 }
 void test_reply_hold_rejects() {
   ReplyMsg r = mkReply(2), q; r.holdLen = 5; uint8_t b[REPLY_MAX_BYTES + 1], c[REPLY_MAX_BYTES + 1];
   size_t len = encodeReply(r, b);
   TEST_ASSERT_TRUE(decodeReply(b, len, q));
-  memcpy(c, b, len); c[13] = 0; TEST_ASSERT_FALSE(decodeReply(c, len, q));            // 0xD4 with holdLen 0
+  memcpy(c, b, len); c[13] = 0; TEST_ASSERT_FALSE(decodeReply(c, len, q));            // 0xD6 with holdLen 0
   TEST_ASSERT_FALSE(decodeReply(b, len - 1, q));                                      // truncated
-  TEST_ASSERT_FALSE(decodeReply(b, 13, q));                                           // 0xD4 without its holdLen byte
+  TEST_ASSERT_FALSE(decodeReply(b, 13, q));                                           // 0xD6 without its holdLen byte
   TEST_ASSERT_FALSE(decodeReply(b, 12, q));
   memcpy(c, b, len); c[len] = 0; TEST_ASSERT_FALSE(decodeReply(c, len + 1, q));       // trailing byte
-  memcpy(c, b, len); c[0] = 0xD3; TEST_ASSERT_FALSE(decodeReply(c, len, q));          // 14+18 B is not 13+9n
+  memcpy(c, b, len); c[0] = 0xD5; TEST_ASSERT_FALSE(decodeReply(c, len, q));          // 14+30 B is not 13+15n
   memcpy(c, b, len); c[1] ^= 1; TEST_ASSERT_FALSE(decodeReply(c, len, q));            // wrong network
-  memcpy(c, b, len); c[0] = 0xD5; TEST_ASSERT_FALSE(decodeReply(c, len, q));          // unknown type
-  ReplyMsg big = mkReply(MAX_PER_REPLY); big.holdLen = 1; uint8_t d[REPLY_MAX_BYTES + 12];
+  memcpy(c, b, len); c[0] = 0xD4; TEST_ASSERT_FALSE(decodeReply(c, len, q));          // old 9-byte-sample type
+  ReplyMsg big = mkReply(MAX_PER_REPLY); big.holdLen = 1; uint8_t d[REPLY_MAX_BYTES + SAMPLE_BYTES];
   size_t bl = encodeReply(big, d);
-  memset(d + bl, 0, 9); TEST_ASSERT_FALSE(decodeReply(d, bl + 9, q));                // one sample too many
+  memset(d + bl, 0, SAMPLE_BYTES); TEST_ASSERT_FALSE(decodeReply(d, bl + SAMPLE_BYTES, q));                // one sample too many
 }
 void test_poll_hold_ok() {
   PollMsg p = mkPoll(); p.flags = POLL_FLAG_HOLD_OK;
@@ -309,7 +314,7 @@ int main() {
   RUN_TEST(test_temp_rounding_clamp);
   RUN_TEST(test_power_reconstruction);
   RUN_TEST(test_reply_rejects);
-  RUN_TEST(test_reply_plain_is_d3_unchanged);
+  RUN_TEST(test_reply_plain_layout);
   RUN_TEST(test_reply_hold_only_roundtrip);
   RUN_TEST(test_reply_hold_with_samples);
   RUN_TEST(test_reply_hold_rejects);
