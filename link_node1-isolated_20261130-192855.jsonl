@@ -1,0 +1,181 @@
+{"t": 1796084936.03, "label": "node1-isolated", "port": "COM3", "kind": "role", "line": "Role : NODE   ID: 1"}
+{"t": 1796084936.03, "label": "node1-isolated", "port": "COM5", "kind": "role", "line": "Role : HUB"}
+{"t": 1796084936.03, "label": "node1-isolated", "port": "COM3", "kind": "radio", "line": "Radio: 915.0 MHz, BW 500 kHz, SF7, CR 4/5, 10 dBm"}
+{"t": 1796084936.031, "label": "node1-isolated", "port": "COM3", "kind": "poll_cfg", "line": "Poll : every 1000 ms, up to 3 tries per node per cycle"}
+{"t": 1796084936.031, "label": "node1-isolated", "port": "COM3", "kind": "data_cfg", "line": "Data : sampled every 1000 ms on a shared time grid"}
+{"t": 1796084936.04, "label": "node1-isolated", "port": "COM3", "kind": null, "line": "Log  : 1200 samples kept on this node (20.0 min, 23.4 KB)"}
+{"t": 1796084936.03, "label": "node1-isolated", "port": "COM5", "kind": "radio", "line": "Radio: 915.0 MHz, BW 500 kHz, SF7, CR 4/5, 10 dBm"}
+{"t": 1796084936.04, "label": "node1-isolated", "port": "COM5", "kind": "poll_cfg", "line": "Poll : every 1000 ms, up to 3 tries per node per cycle"}
+{"t": 1796084936.04, "label": "node1-isolated", "port": "COM5", "kind": "data_cfg", "line": "Data : sampled every 1000 ms on a shared time grid"}
+{"t": 1796084936.252, "label": "node1-isolated", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 2040) RSSI -41 dBm SNR 13.2 | sent 3 samples (newest #219) | backlog 45 | stored 219/1200"}
+{"t": 1796084936.459, "label": "node1-isolated", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 2040: 0/2 answered, 2 retries, 0 backfilled, 600 ms | missed: 1 2"}
+{"t": 1796084936.86, "label": "node1-isolated", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 2041) RSSI -42 dBm SNR 13.0 | sent 3 samples (newest #220) | backlog 46 | stored 220/1200"}
+{"t": 1796084937.263, "label": "node1-isolated", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 2041) RSSI -41 dBm SNR 12.8 | sent 3 samples (newest #220) | backlog 46 | stored 220/1200"}
+{"t": 1796084937.28, "label": "node1-isolated", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 2041: 0/2 answered, 2 retries, 0 backfilled, 600 ms | missed: 1 2"}
+{"t": 1796084937.666, "label": "node1-isolated", "port": "COM3", "kind": "node_stats", "line": "Node 1 | clock synced | polls heard 138 | replies 138 | samples sent 401 (265 backfill) | backlog 46"}
+{"t": 1796084937.666, "label": "node1-isolated", "port": "COM3", "kind": null, "line": "Stored 220/1200 samples (#1 to #220) | last poll RSSI -41 dBm, SNR 12.8 dB"}
+{"t": 1796084937.666, "label": "node1-isolated", "port": "COM3", "kind": "verbose", "line": "Verbose OFF"}
+{"t": 1796084937.683, "label": "node1-isolated", "port": "COM5", "kind": null, "line": ""}
+{"t": 1796084937.683, "label": "node1-isolated", "port": "COM5", "kind": null, "line": " ID  seen(s)      V       A         W       C    RSSI   SNR  nodeRSSI   link    data  backlog"}
+{"t": 1796084937.683, "label": "node1-isolated", "port": "COM5", "kind": "hub_row", "line": "  1      2.2    0.00    0.00       0.0   32.80   -41.0  12.5       -43    2.7%   38.1%      47"}
+{"t": 1796084937.683, "label": "node1-isolated", "port": "COM5", "kind": "hub_row", "line": "  2    267.9  119.96   11.65    1397.4   31.40   -34.0  13.5       -34    4.1%  100.0%       0"}
+{"t": 1796084937.881, "label": "node1-isolated", "port": "COM3", "kind": "verbose", "line": "Verbose ON"}
+{"t": 1796084937.881, "label": "node1-isolated", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 2042) RSSI -41 dBm SNR 12.5 | sent 3 samples (newest #221) | backlog 47 | stored 221/1200"}
+{"t": 1796084938.284, "label": "node1-isolated", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 2042) RSSI -42 dBm SNR 13.0 | sent 3 samples (newest #221) | backlog 47 | stored 221/1200"}
+{"t": 1796084938.286, "label": "node1-isolated", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 2042: 0/2 answered, 2 retries, 0 backfilled, 601 ms | missed: 1 2"}
+{"t": 1796084938.897, "label": "node1-isolated", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 2043) RSSI -43 dBm SNR 12.2 | sent 3 samples (newest #222) | backlog 48 | stored 222/1200"}
+{"t": 1796084939.301, "label": "node1-isolated", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 2043) RSSI -42 dBm SNR 12.5 | sent 3 samples (newest #222) | backlog 48 | stored 222/1200"}
+{"t": 1796084939.301, "label": "node1-isolated", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 2043: 0/2 answered, 2 retries, 0 backfilled, 600 ms | missed: 1 2"}
+{"t": 1796084939.921, "label": "node1-isolated", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 2044) RSSI -42 dBm SNR 12.0 | sent 3 samples (newest #223) | backlog 49 | stored 223/1200"}
+{"t": 1796084940.332, "label": "node1-isolated", "port": "COM5", "kind": "radio_err", "line": "[RADIO] resetting radio (no node has answered for several cycles)"}
+{"t": 1796084940.332, "label": "node1-isolated", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 2044) RSSI -43 dBm SNR 12.0 | sent 3 samples (newest #223) | backlog 49 | stored 223/1200"}
+{"t": 1796084940.332, "label": "node1-isolated", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 2044: 0/2 answered, 2 retries, 0 backfilled, 599 ms | missed: 1 2"}
+{"t": 1796084940.75, "label": "node1-isolated", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 2045) RSSI -42 dBm SNR 12.8 | sent 3 samples (newest #224) | backlog 50 | stored 224/1200"}
+{"t": 1796084941.153, "label": "node1-isolated", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 2045: 0/2 answered, 0 retries, 0 backfilled, 451 ms | missed: 1 2"}
+{"t": 1796084941.756, "label": "node1-isolated", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 2046) RSSI -42 dBm SNR 12.5 | sent 3 samples (newest #225) | backlog 51 | stored 225/1200"}
+{"t": 1796084942.183, "label": "node1-isolated", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 2046: 0/2 answered, 0 retries, 0 backfilled, 450 ms | missed: 1 2"}
+{"t": 1796084942.788, "label": "node1-isolated", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 2047) RSSI -42 dBm SNR 12.5 | sent 3 samples (newest #226) | backlog 52 | stored 226/1200"}
+{"t": 1796084943.201, "label": "node1-isolated", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 2047: 0/2 answered, 0 retries, 0 backfilled, 450 ms | missed: 1 2"}
+{"t": 1796084943.804, "label": "node1-isolated", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 2048) RSSI -42 dBm SNR 13.2 | sent 3 samples (newest #227) | backlog 53 | stored 227/1200"}
+{"t": 1796084944.205, "label": "node1-isolated", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 2048: 0/2 answered, 0 retries, 0 backfilled, 450 ms | missed: 1 2"}
+{"t": 1796084944.819, "label": "node1-isolated", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 2049) RSSI -42 dBm SNR 13.5 | sent 3 samples (newest #228) | backlog 54 | stored 228/1200"}
+{"t": 1796084945.222, "label": "node1-isolated", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 2049: 0/2 answered, 0 retries, 0 backfilled, 451 ms | missed: 1 2"}
+{"t": 1796084945.826, "label": "node1-isolated", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 2050) RSSI -42 dBm SNR 12.5 | sent 3 samples (newest #229) | backlog 55 | stored 229/1200"}
+{"t": 1796084946.236, "label": "node1-isolated", "port": "COM5", "kind": "radio_err", "line": "[RADIO] resetting radio (no node has answered for several cycles)"}
+{"t": 1796084946.237, "label": "node1-isolated", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 2050: 0/2 answered, 0 retries, 0 backfilled, 450 ms | missed: 1 2"}
+{"t": 1796084946.838, "label": "node1-isolated", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 2051) RSSI -42 dBm SNR 12.8 | sent 3 samples (newest #230) | backlog 56 | stored 230/1200"}
+{"t": 1796084947.27, "label": "node1-isolated", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 2051: 0/2 answered, 0 retries, 0 backfilled, 451 ms | missed: 1 2"}
+{"t": 1796084947.858, "label": "node1-isolated", "port": "COM3", "kind": "node_stats", "line": "Node 1 | clock synced | polls heard 151 | replies 151 | samples sent 440 (291 backfill) | backlog 56"}
+{"t": 1796084947.858, "label": "node1-isolated", "port": "COM3", "kind": null, "line": "Stored 231/1200 samples (#1 to #231) | last poll RSSI -42 dBm, SNR 12.8 dB"}
+{"t": 1796084947.858, "label": "node1-isolated", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 2052) RSSI -42 dBm SNR 12.2 | sent 3 samples (newest #231) | backlog 57 | stored 231/1200"}
+{"t": 1796084947.873, "label": "node1-isolated", "port": "COM5", "kind": null, "line": ""}
+{"t": 1796084947.873, "label": "node1-isolated", "port": "COM5", "kind": null, "line": " ID  seen(s)      V       A         W       C    RSSI   SNR  nodeRSSI   link    data  backlog"}
+{"t": 1796084947.873, "label": "node1-isolated", "port": "COM5", "kind": "hub_row", "line": "  1     12.4    0.00    0.00       0.0   32.80   -41.0  12.5       -43    2.6%   38.1%      47"}
+{"t": 1796084947.873, "label": "node1-isolated", "port": "COM5", "kind": "hub_row", "line": "  2    278.1  119.96   11.65    1397.4   31.40   -34.0  13.5       -34    4.1%  100.0%       0"}
+{"t": 1796084948.289, "label": "node1-isolated", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 2052: 0/2 answered, 0 retries, 0 backfilled, 451 ms | missed: 1 2"}
+{"t": 1796084948.889, "label": "node1-isolated", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 2053) RSSI -42 dBm SNR 13.2 | sent 3 samples (newest #232) | backlog 58 | stored 232/1200"}
+{"t": 1796084949.105, "label": "node1-isolated", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 2053: 0/2 answered, 0 retries, 0 backfilled, 451 ms | missed: 1 2"}
+{"t": 1796084949.908, "label": "node1-isolated", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 2054) RSSI -42 dBm SNR 12.8 | sent 3 samples (newest #233) | backlog 59 | stored 233/1200"}
+{"t": 1796084950.126, "label": "node1-isolated", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 2054: 0/2 answered, 0 retries, 0 backfilled, 450 ms | missed: 1 2"}
+{"t": 1796084950.927, "label": "node1-isolated", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 2055) RSSI -43 dBm SNR 11.5 | sent 3 samples (newest #234) | backlog 60 | stored 234/1200"}
+{"t": 1796084951.156, "label": "node1-isolated", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 2055: 0/2 answered, 0 retries, 0 backfilled, 451 ms | missed: 1 2"}
+{"t": 1796084951.74, "label": "node1-isolated", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 2056) RSSI -42 dBm SNR 12.5 | sent 3 samples (newest #235) | backlog 61 | stored 235/1200"}
+{"t": 1796084952.174, "label": "node1-isolated", "port": "COM5", "kind": "radio_err", "line": "[RADIO] resetting radio (no node has answered for several cycles)"}
+{"t": 1796084952.174, "label": "node1-isolated", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 2056: 0/2 answered, 0 retries, 0 backfilled, 451 ms | missed: 1 2"}
+{"t": 1796084952.759, "label": "node1-isolated", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 2057) RSSI -42 dBm SNR 12.5 | sent 3 samples (newest #236) | backlog 62 | stored 236/1200"}
+{"t": 1796084953.197, "label": "node1-isolated", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 2057: 0/2 answered, 0 retries, 0 backfilled, 451 ms | missed: 1 2"}
+{"t": 1796084953.791, "label": "node1-isolated", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 2058) RSSI -43 dBm SNR 10.5 | sent 3 samples (newest #237) | backlog 63 | stored 237/1200"}
+{"t": 1796084954.21, "label": "node1-isolated", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 2058: 0/2 answered, 0 retries, 0 backfilled, 450 ms | missed: 1 2"}
+{"t": 1796084954.824, "label": "node1-isolated", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 2059) RSSI -42 dBm SNR 13.0 | sent 3 samples (newest #238) | backlog 64 | stored 238/1200"}
+{"t": 1796084955.245, "label": "node1-isolated", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 2059: 0/2 answered, 0 retries, 0 backfilled, 451 ms | missed: 1 2"}
+{"t": 1796084955.83, "label": "node1-isolated", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 2060) RSSI -43 dBm SNR 11.8 | sent 3 samples (newest #239) | backlog 65 | stored 239/1200"}
+{"t": 1796084956.261, "label": "node1-isolated", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 2060: 0/2 answered, 0 retries, 0 backfilled, 451 ms | missed: 1 2"}
+{"t": 1796084956.844, "label": "node1-isolated", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 2061) RSSI -43 dBm SNR 11.8 | sent 3 samples (newest #240) | backlog 66 | stored 240/1200"}
+{"t": 1796084957.267, "label": "node1-isolated", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 2061: 0/2 answered, 0 retries, 0 backfilled, 450 ms | missed: 1 2"}
+{"t": 1796084957.868, "label": "node1-isolated", "port": "COM3", "kind": "node_stats", "line": "Node 1 | clock synced | polls heard 161 | replies 161 | samples sent 470 (311 backfill) | backlog 66"}
+{"t": 1796084957.868, "label": "node1-isolated", "port": "COM3", "kind": null, "line": "Stored 241/1200 samples (#1 to #241) | last poll RSSI -43 dBm, SNR 11.8 dB"}
+{"t": 1796084957.868, "label": "node1-isolated", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 2062) RSSI -43 dBm SNR 12.0 | sent 3 samples (newest #241) | backlog 67 | stored 241/1200"}
+{"t": 1796084957.893, "label": "node1-isolated", "port": "COM5", "kind": null, "line": ""}
+{"t": 1796084957.893, "label": "node1-isolated", "port": "COM5", "kind": null, "line": " ID  seen(s)      V       A         W       C    RSSI   SNR  nodeRSSI   link    data  backlog"}
+{"t": 1796084957.894, "label": "node1-isolated", "port": "COM5", "kind": "hub_row", "line": "  1     22.4    0.00    0.00       0.0   32.80   -41.0  12.5       -43    2.6%   38.1%      47"}
+{"t": 1796084957.894, "label": "node1-isolated", "port": "COM5", "kind": "hub_row", "line": "  2    288.1  119.96   11.65    1397.4   31.40   -34.0  13.5       -34    4.0%  100.0%       0"}
+{"t": 1796084958.297, "label": "node1-isolated", "port": "COM5", "kind": "radio_err", "line": "[RADIO] resetting radio (no node has answered for several cycles)"}
+{"t": 1796084958.297, "label": "node1-isolated", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 2062: 0/2 answered, 0 retries, 0 backfilled, 450 ms | missed: 1 2"}
+{"t": 1796084958.899, "label": "node1-isolated", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 2063) RSSI -42 dBm SNR 12.5 | sent 3 samples (newest #242) | backlog 68 | stored 242/1200"}
+{"t": 1796084959.129, "label": "node1-isolated", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 2063: 0/2 answered, 0 retries, 0 backfilled, 450 ms | missed: 1 2"}
+{"t": 1796084959.932, "label": "node1-isolated", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 2064) RSSI -42 dBm SNR 12.5 | sent 3 samples (newest #243) | backlog 69 | stored 243/1200"}
+{"t": 1796084960.134, "label": "node1-isolated", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 2064: 0/2 answered, 0 retries, 0 backfilled, 450 ms | missed: 1 2"}
+{"t": 1796084960.752, "label": "node1-isolated", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 2065) RSSI -42 dBm SNR 12.5 | sent 3 samples (newest #244) | backlog 70 | stored 244/1200"}
+{"t": 1796084961.166, "label": "node1-isolated", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 2065: 0/2 answered, 0 retries, 0 backfilled, 450 ms | missed: 1 2"}
+{"t": 1796084961.781, "label": "node1-isolated", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 2066) RSSI -43 dBm SNR 13.0 | sent 3 samples (newest #245) | backlog 71 | stored 245/1200"}
+{"t": 1796084962.182, "label": "node1-isolated", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 2066: 0/2 answered, 0 retries, 0 backfilled, 450 ms | missed: 1 2"}
+{"t": 1796084962.784, "label": "node1-isolated", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 2067) RSSI -42 dBm SNR 12.8 | sent 3 samples (newest #246) | backlog 72 | stored 246/1200"}
+{"t": 1796084963.186, "label": "node1-isolated", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 2067: 0/2 answered, 0 retries, 0 backfilled, 450 ms | missed: 1 2"}
+{"t": 1796084963.8, "label": "node1-isolated", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 2068) RSSI -41 dBm SNR 12.5 | sent 3 samples (newest #247) | backlog 73 | stored 247/1200"}
+{"t": 1796084964.215, "label": "node1-isolated", "port": "COM5", "kind": "radio_err", "line": "[RADIO] resetting radio (no node has answered for several cycles)"}
+{"t": 1796084964.215, "label": "node1-isolated", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 2068: 0/2 answered, 0 retries, 0 backfilled, 450 ms | missed: 1 2"}
+{"t": 1796084964.821, "label": "node1-isolated", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 2069) RSSI -42 dBm SNR 12.8 | sent 3 samples (newest #248) | backlog 74 | stored 248/1200"}
+{"t": 1796084965.232, "label": "node1-isolated", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 2069: 0/2 answered, 0 retries, 0 backfilled, 450 ms | missed: 1 2"}
+{"t": 1796084965.834, "label": "node1-isolated", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 2070) RSSI -42 dBm SNR 13.2 | sent 3 samples (newest #249) | backlog 75 | stored 249/1200"}
+{"t": 1796084966.251, "label": "node1-isolated", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 2070: 0/2 answered, 0 retries, 0 backfilled, 450 ms | missed: 1 2"}
+{"t": 1796084966.868, "label": "node1-isolated", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 2071) RSSI -41 dBm SNR 12.8 | sent 3 samples (newest #250) | backlog 76 | stored 250/1200"}
+{"t": 1796084967.27, "label": "node1-isolated", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 2071: 0/2 answered, 0 retries, 0 backfilled, 450 ms | missed: 1 2"}
+{"t": 1796084967.885, "label": "node1-isolated", "port": "COM5", "kind": null, "line": ""}
+{"t": 1796084967.885, "label": "node1-isolated", "port": "COM5", "kind": null, "line": " ID  seen(s)      V       A         W       C    RSSI   SNR  nodeRSSI   link    data  backlog"}
+{"t": 1796084967.885, "label": "node1-isolated", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 2072) RSSI -42 dBm SNR 12.8 | sent 3 samples (newest #251) | backlog 77 | stored 251/1200"}
+{"t": 1796084967.885, "label": "node1-isolated", "port": "COM3", "kind": "node_stats", "line": "Node 1 | clock synced | polls heard 172 | replies 172 | samples sent 503 (333 backfill) | backlog 77"}
+{"t": 1796084967.885, "label": "node1-isolated", "port": "COM5", "kind": "hub_row", "line": "  1     32.4    0.00    0.00       0.0   32.80   -41.0  12.5       -43    2.6%   38.1%      47"}
+{"t": 1796084967.885, "label": "node1-isolated", "port": "COM3", "kind": null, "line": "Stored 251/1200 samples (#1 to #251) | last poll RSSI -42 dBm, SNR 12.8 dB"}
+{"t": 1796084967.885, "label": "node1-isolated", "port": "COM5", "kind": "hub_row", "line": "  2    298.1  119.96   11.65    1397.4   31.40   -34.0  13.5       -34    4.0%  100.0%       0"}
+{"t": 1796084968.288, "label": "node1-isolated", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 2072: 0/2 answered, 0 retries, 0 backfilled, 449 ms | missed: 1 2"}
+{"t": 1796084968.89, "label": "node1-isolated", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 2073) RSSI -42 dBm SNR 12.2 | sent 3 samples (newest #252) | backlog 78 | stored 252/1200"}
+{"t": 1796084969.303, "label": "node1-isolated", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 2073: 0/2 answered, 0 retries, 0 backfilled, 450 ms | missed: 1 2"}
+{"t": 1796084969.904, "label": "node1-isolated", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 2074) RSSI -42 dBm SNR 12.8 | sent 3 samples (newest #253) | backlog 79 | stored 253/1200"}
+{"t": 1796084970.119, "label": "node1-isolated", "port": "COM5", "kind": "radio_err", "line": "[RADIO] resetting radio (no node has answered for several cycles)"}
+{"t": 1796084970.322, "label": "node1-isolated", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 2074: 0/2 answered, 0 retries, 0 backfilled, 450 ms | missed: 1 2"}
+{"t": 1796084970.739, "label": "node1-isolated", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 2075) RSSI -42 dBm SNR 12.2 | sent 3 samples (newest #254) | backlog 80 | stored 254/1200"}
+{"t": 1796084971.152, "label": "node1-isolated", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 2075: 0/2 answered, 0 retries, 0 backfilled, 450 ms | missed: 1 2"}
+{"t": 1796084971.755, "label": "node1-isolated", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 2076) RSSI -41 dBm SNR 12.5 | sent 3 samples (newest #255) | backlog 81 | stored 255/1200"}
+{"t": 1796084972.17, "label": "node1-isolated", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 2076: 0/2 answered, 0 retries, 0 backfilled, 450 ms | missed: 1 2"}
+{"t": 1796084972.787, "label": "node1-isolated", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 2077) RSSI -41 dBm SNR 12.5 | sent 3 samples (newest #256) | backlog 82 | stored 256/1200"}
+{"t": 1796084973.19, "label": "node1-isolated", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 2077: 0/2 answered, 0 retries, 0 backfilled, 450 ms | missed: 1 2"}
+{"t": 1796084973.798, "label": "node1-isolated", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 2078) RSSI -41 dBm SNR 12.5 | sent 3 samples (newest #257) | backlog 83 | stored 257/1200"}
+{"t": 1796084974.207, "label": "node1-isolated", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 2078: 0/2 answered, 0 retries, 0 backfilled, 450 ms | missed: 1 2"}
+{"t": 1796084974.822, "label": "node1-isolated", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 2079) RSSI -41 dBm SNR 12.5 | sent 3 samples (newest #258) | backlog 84 | stored 258/1200"}
+{"t": 1796084975.226, "label": "node1-isolated", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 2079: 0/2 answered, 0 retries, 0 backfilled, 450 ms | missed: 1 2"}
+{"t": 1796084975.84, "label": "node1-isolated", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 2080) RSSI -42 dBm SNR 13.0 | sent 3 samples (newest #259) | backlog 85 | stored 259/1200"}
+{"t": 1796084976.241, "label": "node1-isolated", "port": "COM5", "kind": "radio_err", "line": "[RADIO] resetting radio (no node has answered for several cycles)"}
+{"t": 1796084976.241, "label": "node1-isolated", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 2080: 0/2 answered, 0 retries, 0 backfilled, 450 ms | missed: 1 2"}
+{"t": 1796084976.858, "label": "node1-isolated", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 2081) RSSI -41 dBm SNR 13.0 | sent 3 samples (newest #260) | backlog 86 | stored 260/1200"}
+{"t": 1796084977.262, "label": "node1-isolated", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 2081: 0/2 answered, 0 retries, 0 backfilled, 450 ms | missed: 1 2"}
+{"t": 1796084977.865, "label": "node1-isolated", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 2082) RSSI -42 dBm SNR 12.8 | sent 3 samples (newest #261) | backlog 87 | stored 261/1200"}
+{"t": 1796084978.065, "label": "node1-isolated", "port": "COM3", "kind": "node_stats", "line": "Node 1 | clock synced | polls heard 182 | replies 182 | samples sent 533 (353 backfill) | backlog 87"}
+{"t": 1796084978.065, "label": "node1-isolated", "port": "COM5", "kind": null, "line": ""}
+{"t": 1796084978.065, "label": "node1-isolated", "port": "COM5", "kind": null, "line": " ID  seen(s)      V       A         W       C    RSSI   SNR  nodeRSSI   link    data  backlog"}
+{"t": 1796084978.065, "label": "node1-isolated", "port": "COM5", "kind": "hub_row", "line": "  1     42.6    0.00    0.00       0.0   32.80   -41.0  12.5       -43    2.6%   38.1%      47"}
+{"t": 1796084978.065, "label": "node1-isolated", "port": "COM3", "kind": null, "line": "Stored 261/1200 samples (#1 to #261) | last poll RSSI -42 dBm, SNR 12.8 dB"}
+{"t": 1796084978.065, "label": "node1-isolated", "port": "COM5", "kind": "hub_row", "line": "  2    308.3  119.96   11.65    1397.4   31.40   -34.0  13.5       -34    4.0%  100.0%       0"}
+{"t": 1796084978.278, "label": "node1-isolated", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 2082: 0/2 answered, 0 retries, 0 backfilled, 450 ms | missed: 1 2"}
+{"t": 1796084978.893, "label": "node1-isolated", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 2083) RSSI -42 dBm SNR 12.5 | sent 3 samples (newest #262) | backlog 88 | stored 262/1200"}
+{"t": 1796084979.296, "label": "node1-isolated", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 2083: 0/2 answered, 0 retries, 0 backfilled, 450 ms | missed: 1 2"}
+{"t": 1796084979.909, "label": "node1-isolated", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 2084) RSSI -42 dBm SNR 10.8 | sent 3 samples (newest #263) | backlog 89 | stored 263/1200"}
+{"t": 1796084980.11, "label": "node1-isolated", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 2084: 0/2 answered, 0 retries, 0 backfilled, 450 ms | missed: 1 2"}
+{"t": 1796084980.933, "label": "node1-isolated", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 2085) RSSI -42 dBm SNR 12.2 | sent 3 samples (newest #264) | backlog 90 | stored 264/1200"}
+{"t": 1796084981.144, "label": "node1-isolated", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 2085: 0/2 answered, 0 retries, 0 backfilled, 450 ms | missed: 1 2"}
+{"t": 1796084981.766, "label": "node1-isolated", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 2086) RSSI -42 dBm SNR 12.8 | sent 3 samples (newest #265) | backlog 91 | stored 265/1200"}
+{"t": 1796084982.168, "label": "node1-isolated", "port": "COM5", "kind": "radio_err", "line": "[RADIO] resetting radio (no node has answered for several cycles)"}
+{"t": 1796084982.168, "label": "node1-isolated", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 2086: 0/2 answered, 0 retries, 0 backfilled, 450 ms | missed: 1 2"}
+{"t": 1796084982.795, "label": "node1-isolated", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 2087) RSSI -41 dBm SNR 12.2 | sent 3 samples (newest #266) | backlog 92 | stored 266/1200"}
+{"t": 1796084983.196, "label": "node1-isolated", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 2087: 0/2 answered, 0 retries, 0 backfilled, 450 ms | missed: 1 2"}
+{"t": 1796084983.802, "label": "node1-isolated", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 2088) RSSI -42 dBm SNR 11.8 | sent 3 samples (newest #267) | backlog 93 | stored 267/1200"}
+{"t": 1796084984.214, "label": "node1-isolated", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 2088: 0/2 answered, 0 retries, 0 backfilled, 450 ms | missed: 1 2"}
+{"t": 1796084984.832, "label": "node1-isolated", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 2089) RSSI -43 dBm SNR 10.8 | sent 3 samples (newest #268) | backlog 94 | stored 268/1200"}
+{"t": 1796084985.249, "label": "node1-isolated", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 2089: 0/2 answered, 0 retries, 0 backfilled, 449 ms | missed: 1 2"}
+{"t": 1796084985.864, "label": "node1-isolated", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 2090) RSSI -43 dBm SNR 13.2 | sent 3 samples (newest #269) | backlog 95 | stored 269/1200"}
+{"t": 1796084986.28, "label": "node1-isolated", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 2090: 0/2 answered, 0 retries, 0 backfilled, 450 ms | missed: 1 2"}
+{"t": 1796084986.88, "label": "node1-isolated", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 2091) RSSI -42 dBm SNR 11.5 | sent 3 samples (newest #270) | backlog 96 | stored 270/1200"}
+{"t": 1796084987.281, "label": "node1-isolated", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 2091: 0/2 answered, 0 retries, 0 backfilled, 450 ms | missed: 1 2"}
+{"t": 1796084987.915, "label": "node1-isolated", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 2092) RSSI -42 dBm SNR 13.0 | sent 3 samples (newest #271) | backlog 97 | stored 271/1200"}
+{"t": 1796084988.087, "label": "node1-isolated", "port": "COM5", "kind": null, "line": ""}
+{"t": 1796084988.088, "label": "node1-isolated", "port": "COM5", "kind": null, "line": " ID  seen(s)      V       A         W       C    RSSI   SNR  nodeRSSI   link    data  backlog"}
+{"t": 1796084988.088, "label": "node1-isolated", "port": "COM5", "kind": "hub_row", "line": "  1     52.6    0.00    0.00       0.0   32.80   -41.0  12.5       -43    2.6%   38.1%      47"}
+{"t": 1796084988.088, "label": "node1-isolated", "port": "COM5", "kind": "hub_row", "line": "  2    318.4  119.96   11.65    1397.4   31.40   -34.0  13.5       -34    4.0%  100.0%       0"}
+{"t": 1796084988.118, "label": "node1-isolated", "port": "COM3", "kind": "node_stats", "line": "Node 1 | clock synced | polls heard 192 | replies 192 | samples sent 563 (373 backfill) | backlog 97"}
+{"t": 1796084988.118, "label": "node1-isolated", "port": "COM3", "kind": null, "line": "Stored 271/1200 samples (#1 to #271) | last poll RSSI -42 dBm, SNR 13.0 dB"}
+{"t": 1796084988.299, "label": "node1-isolated", "port": "COM5", "kind": "radio_err", "line": "[RADIO] resetting radio (no node has answered for several cycles)"}
+{"t": 1796084988.299, "label": "node1-isolated", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 2092: 0/2 answered, 0 retries, 0 backfilled, 450 ms | missed: 1 2"}
+{"t": 1796084988.934, "label": "node1-isolated", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 2093) RSSI -42 dBm SNR 11.0 | sent 3 samples (newest #272) | backlog 98 | stored 272/1200"}
+{"t": 1796084989.115, "label": "node1-isolated", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 2093: 0/2 answered, 0 retries, 0 backfilled, 450 ms | missed: 1 2"}
+{"t": 1796084989.749, "label": "node1-isolated", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 2094) RSSI -43 dBm SNR 12.0 | sent 3 samples (newest #273) | backlog 99 | stored 273/1200"}
+{"t": 1796084990.122, "label": "node1-isolated", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 2094: 0/2 answered, 0 retries, 0 backfilled, 450 ms | missed: 1 2"}
+{"t": 1796084990.754, "label": "node1-isolated", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 2095) RSSI -42 dBm SNR 12.5 | sent 3 samples (newest #274) | backlog 100 | stored 274/1200"}
+{"t": 1796084991.151, "label": "node1-isolated", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 2095: 0/2 answered, 0 retries, 0 backfilled, 450 ms | missed: 1 2"}
+{"t": 1796084991.769, "label": "node1-isolated", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 2096) RSSI -43 dBm SNR 12.0 | sent 3 samples (newest #275) | backlog 101 | stored 275/1200"}
+{"t": 1796084992.156, "label": "node1-isolated", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 2096: 0/2 answered, 0 retries, 0 backfilled, 450 ms | missed: 1 2"}
+{"t": 1796084992.789, "label": "node1-isolated", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 2097) RSSI -43 dBm SNR 12.8 | sent 3 samples (newest #276) | backlog 102 | stored 276/1200"}
+{"t": 1796084993.171, "label": "node1-isolated", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 2097: 0/2 answered, 0 retries, 0 backfilled, 450 ms | missed: 1 2"}
+{"t": 1796084993.819, "label": "node1-isolated", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 2098) RSSI -42 dBm SNR 12.8 | sent 3 samples (newest #277) | backlog 103 | stored 277/1200"}
+{"t": 1796084994.189, "label": "node1-isolated", "port": "COM5", "kind": "radio_err", "line": "[RADIO] resetting radio (no node has answered for several cycles)"}
+{"t": 1796084994.189, "label": "node1-isolated", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 2098: 0/2 answered, 0 retries, 0 backfilled, 450 ms | missed: 1 2"}
+{"t": 1796084994.854, "label": "node1-isolated", "port": "COM3", "kind": "polled", "line": "[N1] polled (cycle 2099) RSSI -43 dBm SNR 12.8 | sent 3 samples (newest #278) | backlog 104 | stored 278/1200"}
+{"t": 1796084995.21, "label": "node1-isolated", "port": "COM5", "kind": "hub_cycle", "line": "[HUB] cycle 2099: 0/2 answered, 0 retries, 0 backfilled, 450 ms | missed: 1 2"}
