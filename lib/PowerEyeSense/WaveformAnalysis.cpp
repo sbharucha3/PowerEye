@@ -1,6 +1,7 @@
 #include "WaveformAnalysis.h"
 
 #include <math.h>
+#include <stdlib.h>
 
 namespace pe {
 namespace {
@@ -16,9 +17,21 @@ constexpr float COLD_SEARCH_HALF_WIDTH_HZ = 0.25f;
 constexpr float SEARCH_PASS2_FRACTION = 0.2f;
 constexpr float WIDE_SEARCH_PERCENT = 2.0f;
 
-float normal[MAX_PARAMETERS][MAX_PARAMETERS];
-float augmented[MAX_PARAMETERS][MAX_PARAMETERS + 2];
-float crossings[MAX_SAMPLES];
+// The frequency search fits only the fundamental, so it runs on a 4x decimated copy (4-sample averages: a mild
+// low-pass that keeps the fundamental and stops harmonics aliasing). Same window length, so the same frequency
+// resolution, at a quarter of the cost. The harmonic (THD) fit still uses every sample.
+constexpr int SEARCH_DECIMATION = 4;
+// Work buffers live on the heap and are allocated on first use, so firmware that links this library but never
+// analyses (the hub) does not pay ~10 KB of RAM for them.
+float (*normal)[MAX_PARAMETERS] = nullptr;           // [MAX_PARAMETERS][MAX_PARAMETERS]
+float (*augmented)[MAX_PARAMETERS + 2] = nullptr;    // [MAX_PARAMETERS][MAX_PARAMETERS + 2]
+float* decimated = nullptr;                          // [MAX_SAMPLES / SEARCH_DECIMATION]
+bool ensureBuffers() {
+  if (!normal) normal = (float (*)[MAX_PARAMETERS])malloc(sizeof(float) * MAX_PARAMETERS * MAX_PARAMETERS);
+  if (!augmented) augmented = (float (*)[MAX_PARAMETERS + 2])malloc(sizeof(float) * MAX_PARAMETERS * (MAX_PARAMETERS + 2));
+  if (!decimated) decimated = (float*)malloc(sizeof(float) * (MAX_SAMPLES / SEARCH_DECIMATION));
+  return normal && augmented && decimated;
+}
 float previousFrequency = 0.0f;
 
 int buildNormal(float frequency, int harmonics, const float* x1, const float* x2,
@@ -140,7 +153,7 @@ float refineWide(float frequency, const float* samples, int sampleCount, float s
   float d = left + goldenRatio * (right - left);
   float fc = sineFitError(c, samples, sampleCount, sampleRate);
   float fd = sineFitError(d, samples, sampleCount, sampleRate);
-  for (int iteration = 0; iteration < 22; iteration++) {
+  for (int iteration = 0; iteration < 16; iteration++) {   // +/-2% narrowed to ~0.002 Hz
     if (fc < fd) {
       right = d; d = c; fd = fc; c = right - goldenRatio * (right - left);
       fc = sineFitError(c, samples, sampleCount, sampleRate);
@@ -198,6 +211,7 @@ void analyzeWaveforms(const float* voltage, const float* current, int sampleCoun
 
   const float hysteresis = 0.05f * peak;
   int crossingCount = 0;
+  float firstCrossing = 0.0f, lastCrossing = 0.0f;   // only the span and the count are needed
   bool armed = false;
   for (int n = 0; n < sampleCount; n++) {
     const float value = voltage[n] - mean;
@@ -205,21 +219,32 @@ void analyzeWaveforms(const float* voltage, const float* current, int sampleCoun
     else if (armed && value >= 0.0f && n > 0) {
       const float previous = voltage[n - 1] - mean;
       const float denominator = value - previous;
-      if (denominator > 0.0f && crossingCount < MAX_SAMPLES)
-        crossings[crossingCount++] = (float)(n - 1) - previous / denominator;
+      if (denominator > 0.0f) {
+        lastCrossing = (float)(n - 1) - previous / denominator;
+        if (crossingCount == 0) firstCrossing = lastCrossing;
+        crossingCount++;
+      }
       armed = false;
     }
   }
   if (crossingCount < 2) return;
 
-  const float span = crossings[crossingCount - 1] - crossings[0];
+  const float span = lastCrossing - firstCrossing;
   if (!(span > 0.0f)) return;
   const float zeroCrossFrequency =
       (float)(crossingCount - 1) * samplesPerSecond / span;
   if (zeroCrossFrequency < 1.0f || zeroCrossFrequency > MAX_ANALYSIS_HZ) return;
 
-  const float frequency = refineFrequency(zeroCrossFrequency, zeroCrossFrequency,
-                                          voltage, sampleCount, samplesPerSecond);
+  if (!ensureBuffers()) return;
+  const int decimatedCount = sampleCount / SEARCH_DECIMATION;
+  for (int k = 0; k < decimatedCount; k++) {
+    float sum = 0.0f;
+    for (int j = 0; j < SEARCH_DECIMATION; j++) sum += voltage[k * SEARCH_DECIMATION + j];
+    decimated[k] = sum * (1.0f / SEARCH_DECIMATION);
+  }
+  // A 4-sample average delays the signal but does not change its frequency; the fit only uses the frequency.
+  const float frequency = refineFrequency(zeroCrossFrequency, zeroCrossFrequency, decimated, decimatedCount,
+                                          samplesPerSecond / SEARCH_DECIMATION);
   if (!(frequency >= 1.0f && frequency <= MAX_ANALYSIS_HZ)) return;
   previousFrequency = frequency;
   result.frequencyHz = frequency;

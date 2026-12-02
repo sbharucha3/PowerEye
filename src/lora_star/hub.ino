@@ -46,6 +46,7 @@ uint32_t hubBootId = 0;           // lets the phone notice a hub reboot
 int64_t netFromUs(int64_t us) { return us / 1000 + NET_BASE_MS; }
 int64_t netNow() { return netFromUs(esp_timer_get_time()); }
 // First cycle start strictly after `us` that sits CYCLE_PHASE_MS after a sampling-grid tick (see config.h)
+// KEY: do not remove or change without asking Tomas (hardware lead). Keeps hub cycles locked to the sampling grid (see CYCLE_PHASE_MS).
 int64_t nextCycleAlignedUs(int64_t us) {
   return (nextAlignedMs(netFromUs(us), CYCLE_MS, CYCLE_PHASE_MS) - NET_BASE_MS) * 1000LL;
 }
@@ -705,6 +706,8 @@ void handleApiDevice() {
 // ---------------------------------------------------------------------------
 // The page is served straight from flash (send_P copies it out in small chunks, never the whole page into RAM).
 // Built with PlatformIO it goes out gzip-compressed (web_page_gz.h, generated from web_page.h at build time).
+// KEY: do not remove or change without asking Tomas (hardware lead). server.send(..., INDEX_HTML) copies the whole 62 KB page into RAM per
+// request; send_P + gzip streams 17.5 KB from flash. Several phones loading at once could exhaust the heap.
 void handleRoot() {
 #if __has_include("web_page_gz.h")
   server.sendHeader("Content-Encoding", "gzip");
@@ -864,6 +867,8 @@ void handleHistoryCsv() {
 //            "rows":[[slot,[id,cV,cA,dW,cC,status, id,...]],...]}
 #define SYNC_SCAN_SLOTS 200
 // Slots the page re-reads on every sync: backfill reaches BACKFILL_WINDOW back, a hold run up to 255 back
+// KEY: do not remove or change without asking Tomas (hardware lead). Must cover a full hold run (255) or the phone's archive keeps stale
+// rows after the hub back-fills held samples.
 #define SYNC_REWIND ((HOLD_ENABLE ? 255 : BACKFILL_WINDOW) + 4)
 void handleApiSync() {
   uint32_t from = server.hasArg("from") ? (uint32_t)strtoul(server.arg("from").c_str(), nullptr, 10) : 0;
@@ -887,6 +892,9 @@ void handleApiSync() {
            (unsigned long)next, SYNC_REWIND);
   server.sendContent(buf);
 
+  // Rows are batched into ~1.4 KB chunks: one TCP write per row made a full sync take over a second.
+  String chunk;
+  chunk.reserve(1600);
   bool firstRow = true;
   if (any && from <= last) {
     for (uint32_t s = from; s <= last; s++) {
@@ -902,14 +910,15 @@ void handleApiSync() {
       }
       if (!has) continue;
       snprintf(buf, sizeof(buf), "%s[%lu,[", firstRow ? "" : ",", (unsigned long)s);
-      String out = buf;
-      out += row;
-      out += "]]";
-      server.sendContent(out);
+      chunk += buf;
+      chunk += row;
+      chunk += "]]";
+      if (chunk.length() >= 1400) { server.sendContent(chunk); chunk = ""; }
       firstRow = false;
     }
   }
-  server.sendContent("]}");
+  chunk += "]}";
+  server.sendContent(chunk);
   server.sendContent("");
 }
 
@@ -931,6 +940,9 @@ void webTask(void* param) {
     int64_t tPerf = esp_timer_get_time();
     server.handleClient();
     perfWebAdd(tPerf);
+    // Name slow requests so a sluggish page can be traced to its endpoint (radio timing is on the other core).
+    int64_t webUs = esp_timer_get_time() - tPerf;
+    if (webUs > 300000) Serial.printf("[WEB] slow request %s: %lld ms\n", server.uri().c_str(), (long long)(webUs / 1000));
     vTaskDelay(2 / portTICK_PERIOD_MS);
   }
 }

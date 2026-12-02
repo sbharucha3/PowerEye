@@ -45,6 +45,8 @@ static_assert((long)BUFFER_SAMPLES * SAMPLE_MS / 20 < 65535, "backfilled ages mu
 
 #define POLL_MAX_BYTES    24
 #define REPLY_HDR_BYTES   13
+// KEY: do not remove or change without asking Tomas (hardware lead). Hub and every node must run the same SAMPLE_BYTES / reply types
+// (protocol.h); change both together and reflash ALL boards.
 #define SAMPLE_BYTES      15
 #define HOLD_BYTES        1    // holdLen, present only in PKT_REPLY2_HOLD
 #define REPLY_MAX_BYTES   (REPLY_HDR_BYTES + (HOLD_ENABLE ? HOLD_BYTES : 0) + MAX_PER_REPLY * SAMPLE_BYTES)

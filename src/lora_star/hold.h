@@ -64,6 +64,8 @@ uint8_t holdRunLength(const Stored& base, uint16_t baseSeq, uint16_t firstSeq, u
   return (uint8_t)k;
 }
 
+// KEY: do not remove or change without asking Tomas (hardware lead). Without the anchor, repeated holds drift: each run would compare
+// against the previous held value instead of the real sample.
 struct HoldAnchor {
   bool     valid = false;
   uint16_t seq = 0;        // base sample the hub's held values come from

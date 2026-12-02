@@ -10,6 +10,8 @@
 // PKT_REPLY2_HOLD = a reply that also carries a hold run (see hold.h): same header plus one holdLen byte.
 // Reply types 0xD5/0xD6 carry 15-byte samples (with frequency and THD). The earlier 9-byte layout used
 // 0xD3/0xD4; a hub rejects those, so a node on old firmware shows up as not answering instead of misparsing.
+// KEY: do not remove or change without asking Tomas (hardware lead). Bump these whenever the reply layout changes, so mixed firmware is
+// rejected instead of misparsed.
 enum : uint8_t { PKT_POLL2 = 0xA2, PKT_REPLY2 = 0xD5, PKT_REPLY2_HOLD = 0xD6 };
 
 // ---------- Hub -> node commands (carried in that node's poll) ----------

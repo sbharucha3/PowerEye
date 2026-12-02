@@ -37,8 +37,10 @@ const float SAMPLES_PER_SECOND = 4000.0f;
 
 SPIClass adcSpi(HSPI);                         // the radio owns the global SPI (FSPI)
 U8G2_SSD1309_128X64_NONAME0_F_HW_I2C oled(U8G2_R0, U8X8_PIN_NONE);
-float voltageSamples[N_SAMPLES];
-float currentSamples[N_SAMPLES];
+// Waveform buffers for the frequency/THD analysis (19.2 KB). Allocated in begin(), so firmware that links this
+// library without sensing (the hub) does not lose that RAM.
+float* voltageSamples = nullptr;
+float* currentSamples = nullptr;
 
 TaskHandle_t taskH = nullptr;
 portMUX_TYPE mux = portMUX_INITIALIZER_UNLOCKED;
@@ -203,6 +205,8 @@ bool adcInit() {
 // reading from about 0.6 s to about 5 s, and lora_star's readSensors() sends 0 V / 0 A for any reading
 // older than 3 s. So check every 5 s that the OLED answers, skip drawing while it doesn't, and
 // re-initialise it when it comes back.
+// KEY: do not remove or change without asking Tomas (hardware lead). A missing OLED otherwise stalls every window on I2C timeouts and the
+// node reports 0 V / 0 A (teammates' fix, Nov 30).
 bool oledReady(uint32_t now) {
   static bool ok = true, checked = false;
   static uint32_t lastCheck = 0;
@@ -315,8 +319,10 @@ void senseTask(void *) {
       adcFrame(0x0000, rx);
       perfFrames = perfFrames + 1;
       int32_t c0 = s24(rx + 3), c1 = s24(rx + 6);
-      voltageSamples[n] = (float)c0 * (float)(LSB_V / GAIN_V * DIV_RATIO);
-      currentSamples[n] = (float)c1 * (float)(LSB_V / GAIN_I / SHUNT_OHM);
+      if (voltageSamples) {
+        voltageSamples[n] = (float)c0 * (float)(LSB_V / GAIN_V * DIV_RATIO);
+        currentSamples[n] = (float)c1 * (float)(LSB_V / GAIN_I / SHUNT_OHM);
+      }
       s0 += c0; q0 += (double)c0 * c0; s1 += c1; q1 += (double)c1 * c1;
       if (c0 < mn0) mn0 = c0; if (c0 > mx0) mx0 = c0;
       if (c1 < mn1) mn1 = c1; if (c1 > mx1) mx1 = c1;
@@ -354,10 +360,14 @@ void senseTask(void *) {
     cur.vEvmMv = (float)(vEvm * 1e3); cur.iEvmMv = (float)(iEvm * 1e3);
     cur.vLine = noInput ? 0 : vLine;  cur.iLine = noInput ? 0 : iLine;
     if (noInput) { cur.vEvmMv = 0; cur.iEvmMv = 0; }
-    WaveformMetrics metrics;
-    int64_t tAna = esp_timer_get_time();
-    analyzeWaveforms(voltageSamples, currentSamples, N_SAMPLES, SAMPLES_PER_SECOND, metrics);
-    perfMaxOf(&PerfAcc::anaMaxUs, tAna);
+    WaveformMetrics metrics = {};
+    // No input: there is no frequency or THD to find, so skip the fit (it is the slowest part of a window and
+    // fitting noise can take its most expensive search path). All values stay "not available".
+    if (!noInput && voltageSamples) {
+      int64_t tAna = esp_timer_get_time();
+      analyzeWaveforms(voltageSamples, currentSamples, N_SAMPLES, SAMPLES_PER_SECOND, metrics);
+      perfMaxOf(&PerfAcc::anaMaxUs, tAna);
+    }
     cur.frequencyValid = metrics.frequencyValid;
     cur.voltageThdValid = metrics.voltageThdValid;
     cur.currentThdValid = metrics.currentThdValid;
@@ -383,6 +393,9 @@ void senseTask(void *) {
 }  // namespace
 
 void begin() {
+  if (!voltageSamples) voltageSamples = (float*)malloc(sizeof(float) * N_SAMPLES);
+  if (!currentSamples) currentSamples = (float*)malloc(sizeof(float) * N_SAMPLES);
+  if (!voltageSamples || !currentSamples) { free(voltageSamples); free(currentSamples); voltageSamples = currentSamples = nullptr; }
   if (started) return;
   started = true;
   xTaskCreatePinnedToCore(senseTask, "pe_sense", 8192, nullptr, 2, &taskH, 0);

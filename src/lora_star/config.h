@@ -32,11 +32,14 @@
 #define MAX_TRIES            3      // polls per node per cycle (1 + 2 retries, if time allows)
 #define OFFLINE_AFTER_FAILS  5      // missed cycles in a row before a node gets no retries
 #define DISCOVERY_PER_CYCLE  1      // unknown IDs probed each cycle (finds new nodes; each empty probe costs ~73 ms)
+// KEY: do not remove or change without asking Tomas (hardware lead). 3 ms was too short for the hub to switch from transmit to receive
+// and replies were lost (teammates' polling fix, Nov 30). Hub reply window = reply airtime + this + margin.
 #define NODE_REPLY_DELAY_MS  10     // node waits this long before replying (hub RX turnaround)
 #define CYCLE_GUARD_MS       30     // keep this much free at the end of each cycle
 // Cycle phase: every cycle starts CYCLE_PHASE_MS after a tick of the shared sampling grid (network time), so a
 // fresh sample is polled right after it is taken instead of waiting a random part of a cycle. Nodes also take a
 // due sample just before replying, so a busy node loop cannot make the poll miss it.
+// KEY: do not remove or change without asking Tomas (hardware lead). Cuts sample-to-hub latency from ~200 ms to ~64 ms (bench, Dec 1).
 #define CYCLE_PHASE_MS       5
 #define NODE_TIMEOUT_MS      15000  // web page shows a node as offline after this
 #define NODE_LINK_MS         15000  // node shows LINK_OK / warns "not polled" relative to this
@@ -111,6 +114,8 @@ static_assert((long)MAX_PER_REPLY * SAMPLE_MS > CYCLE_MS,
 #define RADIO_TX_FAILS_REINIT    3      // consecutive TX errors before resetting the radio
 #define HUB_SILENT_CYCLES_REINIT 6      // cycles with zero replies (nodes known) before resetting the hub radio
 #define NODE_SILENT_MS_REINIT    60000  // node resets its radio if not polled for this long
+// KEY: do not remove or change without asking Tomas (hardware lead). At 10 ms the longest replies (3 samples, 58 B) ended after the hub
+// stopped listening; the node's backlog then grew and the link fell to 0% answered (Dec 1). 20 ms = 100%.
 #define REPLY_TIMEOUT_MARGIN_MS  20    // extra wait for a reply beyond its airtime (covers radio setup on both ends; only costs time when a reply is missing)
 #define WIFI_CHECK_MS            10000  // hub re-checks its Wi-Fi this often and restarts it if needed
 

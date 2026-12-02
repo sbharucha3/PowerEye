@@ -227,3 +227,19 @@ Example (made-up values, hub):
 - [ ] Confirm US regulatory requirements before any product use (915 MHz, 500 kHz, 22 dBm)
 
 **Note:** the radio messages have changed several times during development. Boards running older builds will not talk to this version, so reflash everything.
+
+## KEY settings (do not remove or change without asking Tomas)
+
+Each is marked `KEY:` in the code with the reason. Changing one has broken the link before.
+
+| Where | What | Why |
+|---|---|---|
+| `config.h` `NODE_REPLY_DELAY_MS 10` | node waits 10 ms after the poll | at 3 ms the hub was not back in receive yet |
+| `node.ino` reply timing | delay counted from the poll's end (`rxUs`), not after processing | processing (~10 ms) plus 10 ms pushed long replies past the hub's window: 0% answered |
+| `config.h` `REPLY_TIMEOUT_MARGIN_MS 20` | hub listens reply airtime + 10 + 20 ms | at 10 ms, 58-byte replies were missed and the backlog never recovered |
+| `config.h` `CYCLE_PHASE_MS`, `hub.ino` `nextCycleAlignedUs`, `node.ino` `nodeSampleIfDue()` before replying | cycles locked to the sampling grid | latency ~200 ms -> ~64 ms |
+| `codec.h` `SAMPLE_BYTES`, `protocol.h` reply types | wire format | hub and all nodes must match; bump the types on any layout change and reflash every board |
+| `hold.h` `HoldAnchor` | hold base | prevents drift across hold runs |
+| `hub.ino` `handleRoot` (send_P + gzip) | page served from flash | `server.send(INDEX_HTML)` copies 62 KB into RAM per request |
+| `hub.ino` `SYNC_REWIND` | phone sync rewind covers 255 held samples | otherwise the phone keeps stale rows |
+| `PowerEyeSense.cpp` `oledReady()` | skip a missing OLED | otherwise I2C timeouts stall sensing and the node reports 0 V / 0 A |
