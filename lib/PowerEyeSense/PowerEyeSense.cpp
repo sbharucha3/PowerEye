@@ -254,24 +254,23 @@ void drawRows(const Reading &r, bool fault) {
     vStat = (r.vLine >= V_LO && r.vLine <= V_HI) ? "OK" : "OUT OF RANGE";
     iStat = r.iLine > I_MAX ? "HIGH" : "OK";
   }
+  if (!showNodeLabel)      snprintf(node, sizeof node, "PowerEye");
+  else if (displayNodeId)  snprintf(node, sizeof node, "Node %u", displayNodeId);
+  else                     snprintf(node, sizeof node, "Node ?");
   oled.clearBuffer();
-  oled.setFont(u8g2_font_5x8_tr);
-  oled.drawStr(0, 8, "VOLTAGE");
-  oled.drawStr(0, 37, vStat);
-  oled.drawStr(0, 48, vIn);
-  oled.drawHLine(0, 56, 64);
-  oled.drawStr(0, 68, "CURRENT");
-  oled.drawStr(0, 97, iStat);
-  oled.drawStr(0, 108, iIn);
-  if (showNodeLabel) {
-    if (displayNodeId) snprintf(node, sizeof node, "NODE %u", displayNodeId);
-    else               snprintf(node, sizeof node, "NODE ?");
-    oled.drawHLine(0, 114, 64);
-    oled.drawStr(0, 126, node);
-  }
   oled.setFont(u8g2_font_7x13B_tr);
-  oled.drawStr(0, 25, vBig);
-  oled.drawStr(0, 85, iBig);
+  oled.drawStr(0, 11, node);
+  oled.drawStr(0, 41, vBig);
+  oled.drawStr(0, 101, iBig);
+  oled.drawHLine(0, 15, 64);
+  oled.drawHLine(0, 72, 64);
+  oled.setFont(u8g2_font_5x8_tr);
+  oled.drawStr(0, 26, "VOLTAGE");
+  oled.drawStr(0, 53, vStat);
+  oled.drawStr(0, 64, vIn);
+  oled.drawStr(0, 84, "CURRENT");
+  oled.drawStr(0, 112, iStat);
+  oled.drawStr(0, 123, iIn);
   oled.sendBuffer();
 }
 
