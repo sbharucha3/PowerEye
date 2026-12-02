@@ -16,8 +16,10 @@ const int SDA_PIN = 3, SCL_PIN = 4;            // D2, D3
 const uint8_t PCA_ADDR = 0x40;
 
 // ---------- LED wiring on the PCA9685 (change here if the LEDs sit on other channels) ----------
-const uint8_t LED1_RED = 0, LED1_GREEN = 1;    // LED 1 = signal state
-const uint8_t LED2_RED = 2, LED2_GREEN = 3;    // LED 2 = link state
+// Five bi-color LEDs, as in schematic v3.0: LED k red = channel 2(k-1), green = channel 2(k-1)+1.
+enum : uint8_t { LED_CURRENT = 0, LED_VOLTAGE, LED_FREQUENCY, LED_ANOMALY, LED_BATTERY, N_LEDS };
+inline uint8_t ledRed(uint8_t led)   { return 2 * led; }
+inline uint8_t ledGreen(uint8_t led) { return 2 * led + 1; }
 const uint16_t LED_DUTY = 500;                 // ~12% of 4095: bright enough indoors, light on the battery
 
 // ---------- scaling (verified on the bench 2026-11-11) ----------
@@ -30,6 +32,8 @@ const double SHUNT_OHM = 0.002;
 const float V_LO = 108.0f, V_HI = 132.0f;      // nominal 120 V +/- 10%; browser limits are per-node
 const float I_MAX = 15.0f;                     // above this: bad (15 A design limit)
 const float I_MAX_CLEAR = 14.7f;               // hysteresis: must fall below this to go good again
+const float F_LO = 59.5f, F_HI = 60.5f;        // frequency LED: green inside 60 Hz +/- 0.5 Hz
+const float V_THD_MAX = 8.0f;                  // anomaly LED: voltage THD above 8 % (IEEE 519, < 1 kV) = red
 const double NO_INPUT_EVM_V = 0.020;           // below 20 mV RMS at the voltage EVM = nothing connected
 
 const int N_SAMPLES = 2400;                    // 0.6 s at 4 kSPS = 36 cycles of 60 Hz
@@ -128,30 +132,38 @@ void ledSet(uint8_t ch, uint16_t duty) {
 }
 
 // bi-color LED helper: r/g = 0 or 1
-uint8_t cache[4] = {255, 255, 255, 255};
-void setLed(bool led2, bool r, bool g) {
-  uint8_t rc = led2 ? LED2_RED : LED1_RED, gc = led2 ? LED2_GREEN : LED1_GREEN;
-  uint8_t k = led2 ? 2 : 0;
-  if (cache[k] != r) { ledSet(rc, r ? LED_DUTY : 0); cache[k] = r; }
-  if (cache[k + 1] != g) { ledSet(gc, g ? LED_DUTY : 0); cache[k + 1] = g; }
+uint8_t cache[2 * N_LEDS];
+void setLed(uint8_t led, bool r, bool g) {
+  uint8_t k = 2 * led;
+  if (cache[k] != r) { ledSet(ledRed(led), r ? LED_DUTY : 0); cache[k] = r; }
+  if (cache[k + 1] != g) { ledSet(ledGreen(led), g ? LED_DUTY : 0); cache[k + 1] = g; }
 }
 
+// Per-parameter verdicts from the last finished window, read by ledTick(). Written and read on the sense task only.
+enum LedLevel : uint8_t { LV_OFF = 0, LV_GOOD, LV_BAD };
+LedLevel lvCurrent = LV_OFF, lvVoltage = LV_OFF, lvFrequency = LV_OFF, lvAnomaly = LV_OFF;
+
 // Called often from the sample loop; only touches the bus when a LED actually changes.
+//   LED 1 current, LED 2 voltage, LED 3 frequency: off = no reading, green = in range, red = out of range.
+//   LED 4 anomaly: green = normal, red = clipping or high voltage THD, alternating red/green = trip or ADC fault.
+//   LED 5 battery / power: the prototype has no battery sense, so it shows supply and link instead:
+//     green = powered and linked (or standalone), orange blink = searching for the hub, red = radio fault.
 void ledTick(SigState s, bool fault) {
   int64_t tPerf = esp_timer_get_time();
   uint32_t t = millis();
   bool phase = (t / 125) & 1;          // trip/fault alternate every 125 ms (8 Hz)
-  // LED 1: signal state. off = no input, green = good, red = bad, alternating red/green = trip or ADC fault
-  if (fault || s == SIG_TRIP) setLed(false, phase, !phase);
-  else if (s == SIG_GOOD)     setLed(false, false, true);
-  else if (s == SIG_BAD)      setLed(false, true, false);
-  else                        setLed(false, false, false);
-  // LED 2: link state. steady green = linked (or standalone build), orange blink = searching, red = radio fault
+  bool dead = fault || s == SIG_TRIP || s == SIG_NO_INPUT;
+  auto show = [](uint8_t led, LedLevel v) { setLed(led, v == LV_BAD, v == LV_GOOD); };
+  show(LED_CURRENT,   dead ? LV_OFF : lvCurrent);
+  show(LED_VOLTAGE,   dead ? LV_OFF : lvVoltage);
+  show(LED_FREQUENCY, dead ? LV_OFF : lvFrequency);
+  if (fault || s == SIG_TRIP) setLed(LED_ANOMALY, phase, !phase);
+  else                        show(LED_ANOMALY, s == SIG_NO_INPUT ? LV_OFF : lvAnomaly);
   switch (link) {
-    case LINK_OK:     setLed(true, false, true); break;
-    case LINK_SEARCH: setLed(true, (t / 500) & 1, (t / 500) & 1); break;
-    case LINK_FAULT:  setLed(true, true, false); break;
-    default:          setLed(true, false, true); break;   // LINK_NONE (standalone): steady green = powered
+    case LINK_OK:     setLed(LED_BATTERY, false, true); break;
+    case LINK_SEARCH: setLed(LED_BATTERY, (t / 500) & 1, (t / 500) & 1); break;
+    case LINK_FAULT:  setLed(LED_BATTERY, true, false); break;
+    default:          setLed(LED_BATTERY, false, true); break;   // LINK_NONE (standalone): steady green = powered
   }
   perfMaxOf(&PerfAcc::ledMaxUs, tPerf);
 }
@@ -278,12 +290,10 @@ void senseTask(void *) {
   Wire.setClock(400000);
   oled.setBusClock(400000);
   pcaInit();
-  for (uint8_t i = 0; i < 4; i++) ledSet(i, 0);
+  for (uint8_t i = 0; i < 2 * N_LEDS; i++) { ledSet(i, 0); cache[i] = 0; }
   splash();
-  { // boot self-test: LED1 red, LED1 green, LED2 red, LED2 green (shows wiring is right)
-    const uint8_t seq[4] = {LED1_RED, LED1_GREEN, LED2_RED, LED2_GREEN};
-    for (uint8_t i = 0; i < 4; i++) { ledSet(seq[i], LED_DUTY); delay(300); ledSet(seq[i], 0); }
-  }
+  // boot self-test: each LED red then green, LED 1 to LED 5 (shows the wiring is right)
+  for (uint8_t i = 0; i < 2 * N_LEDS; i++) { ledSet(i, LED_DUTY); delay(150); ledSet(i, 0); }
 
   pinMode(PIN_CS_ADC, OUTPUT); digitalWrite(PIN_CS_ADC, HIGH);
   pinMode(PIN_CS_CLK, OUTPUT); digitalWrite(PIN_CS_CLK, HIGH);
@@ -375,6 +385,15 @@ void senseTask(void *) {
     cur.voltageThdPct = metrics.voltageThdPct;
     cur.currentThdPct = metrics.currentThdPct;
     cur.seq = ++seq;
+
+    if (noInput) { lvCurrent = lvVoltage = lvFrequency = lvAnomaly = LV_OFF; }
+    else {
+      lvCurrent   = (iHigh || clip) ? LV_BAD : LV_GOOD;
+      lvVoltage   = (vLine < V_LO || vLine > V_HI) ? LV_BAD : LV_GOOD;
+      lvFrequency = !metrics.frequencyValid ? LV_OFF
+                  : (metrics.frequencyHz < F_LO || metrics.frequencyHz > F_HI) ? LV_BAD : LV_GOOD;
+      lvAnomaly   = (clip || (metrics.voltageThdValid && metrics.voltageThdPct > V_THD_MAX)) ? LV_BAD : LV_GOOD;
+    }
 
     portENTER_CRITICAL(&mux);
     shared = cur; sharedMs = now;
