@@ -34,6 +34,10 @@
 #define DISCOVERY_PER_CYCLE  1      // unknown IDs probed each cycle (finds new nodes; each empty probe costs ~73 ms)
 #define NODE_REPLY_DELAY_MS  10     // node waits this long before replying (hub RX turnaround)
 #define CYCLE_GUARD_MS       30     // keep this much free at the end of each cycle
+// Cycle phase: every cycle starts CYCLE_PHASE_MS after a tick of the shared sampling grid (network time), so a
+// fresh sample is polled right after it is taken instead of waiting a random part of a cycle. Nodes also take a
+// due sample just before replying, so a busy node loop cannot make the poll miss it.
+#define CYCLE_PHASE_MS       5
 #define NODE_TIMEOUT_MS      15000  // web page shows a node as offline after this
 #define NODE_LINK_MS         15000  // node shows LINK_OK / warns "not polled" relative to this
 // Priority polling: a healthy node (status exactly "good", caught up, answering, no command pending) is polled
@@ -112,6 +116,9 @@ static_assert((long)MAX_PER_REPLY * SAMPLE_MS > CYCLE_MS,
 // A healthy node is polled at most every POLL_HEALTHY_EVERY cycles. Each poll must still be able to bring back
 // the samples produced since the last poll (send-on-delta covers constant runs, but a changing signal needs
 // MAX_PER_REPLY >= samples per poll interval).
+static_assert(CYCLE_PHASE_MS >= 0 && CYCLE_PHASE_MS < CYCLE_MS, "CYCLE_PHASE_MS must be 0..CYCLE_MS-1");
+static_assert(SAMPLE_MS % CYCLE_MS == 0 || CYCLE_MS % SAMPLE_MS == 0,
+              "CYCLE_MS and SAMPLE_MS must divide one another so cycles stay locked to the sampling grid");
 static_assert(POLL_HEALTHY_EVERY >= 1 && POLL_HEALTHY_EVERY <= 255, "POLL_HEALTHY_EVERY must be 1..255");
 static_assert((long)MAX_PER_REPLY * SAMPLE_MS > (long)POLL_HEALTHY_EVERY * CYCLE_MS,
               "A held-back node would produce more samples between polls than one reply can carry: "

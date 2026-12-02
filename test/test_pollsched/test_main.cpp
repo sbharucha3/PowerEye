@@ -165,6 +165,28 @@ void test_every_1_matches_old_accounting() {
   TEST_ASSERT_EQUAL_UINT8(6, a[0].failStreak);
 }
 
+// ---- cycle phase alignment (nextAlignedMs) ----
+void test_aligned_basic() {
+  TEST_ASSERT_EQUAL_INT64(3600005, nextAlignedMs(3600000, 500, 5));   // just before the phase
+  TEST_ASSERT_EQUAL_INT64(3600505, nextAlignedMs(3600005, 500, 5));   // exactly on it: strictly after
+  TEST_ASSERT_EQUAL_INT64(3600505, nextAlignedMs(3600006, 500, 5));
+  TEST_ASSERT_EQUAL_INT64(3600505, nextAlignedMs(3600504, 500, 5));
+}
+void test_aligned_small_now() {
+  TEST_ASSERT_EQUAL_INT64(5, nextAlignedMs(0, 500, 5));
+  TEST_ASSERT_EQUAL_INT64(5, nextAlignedMs(4, 500, 5));
+  TEST_ASSERT_EQUAL_INT64(505, nextAlignedMs(5, 500, 5));
+  TEST_ASSERT_EQUAL_INT64(500, nextAlignedMs(0, 500, 0));
+}
+void test_aligned_lands_after_sample_tick() {
+  // with SAMPLE_MS 1000 and CYCLE_MS 500, every other cycle starts PHASE ms after a sample tick
+  for (int64_t now = 3600000; now < 3610000; now += 37) {
+    int64_t t = nextAlignedMs(now, 500, 5);
+    TEST_ASSERT_TRUE(t > now && t - now <= 500);
+    TEST_ASSERT_EQUAL_INT64(5, t % 500);
+  }
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_every_1_polls_all);
@@ -184,5 +206,8 @@ int main() {
   RUN_TEST(test_zero_polls_never_reinit);
   RUN_TEST(test_answer_resets_silent);
   RUN_TEST(test_every_1_matches_old_accounting);
+  RUN_TEST(test_aligned_basic);
+  RUN_TEST(test_aligned_small_now);
+  RUN_TEST(test_aligned_lands_after_sample_tick);
   return UNITY_END();
 }

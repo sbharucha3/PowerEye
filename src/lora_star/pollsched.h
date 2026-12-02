@@ -52,3 +52,12 @@ inline bool silentCycleStep(uint8_t& silentCycles, uint16_t knownScheduled, uint
   if (++silentCycles >= limit) { silentCycles = 0; return true; }
   return false;
 }
+
+// Smallest time t > `now` with t = phase (mod period). Used to start hub cycles at a fixed offset after the
+// sampling grid (all in network ms; period > 0, 0 <= phase < period, now >= 0).
+inline int64_t nextAlignedMs(int64_t now, int64_t period, int64_t phase) {
+  int64_t k = (now - phase) / period;                // floor for now >= phase
+  if (now < phase) k = -1;
+  int64_t t = (k + 1) * period + phase;
+  return t > now ? t : t + period;
+}

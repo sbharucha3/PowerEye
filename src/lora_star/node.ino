@@ -109,8 +109,19 @@ void syncClock(const PollMsg& p, int len, int64_t rxUs) {
   }
 }
 
+// Sample on the shared grid (every SAMPLE_MS of network time)
+void nodeSampleIfDue() {
+  int64_t now = nodeNetNow();
+  if (now >= nextSampleNet) {
+    nodeTakeSample();
+    nextSampleNet += SAMPLE_MS;
+    if (nextSampleNet <= now) nextSampleNet = nextGridAfter(now);
+  }
+}
+
 void nodeHandlePoll(const PollMsg& p, int len, float rssi, float snr, int64_t rxUs) {
   syncClock(p, len, rxUs);
+  nodeSampleIfDue();            // polls arrive just after a grid tick: include that sample even if the loop lagged
   pollsHeard++;
   lastPolledMs  = millis();
   lastPollRssi  = (int8_t)constrain(rssi, -128.0f, 127.0f);
@@ -176,13 +187,7 @@ void nodeOnPacket(const uint8_t* buf, int len, float rssi, float snr, int64_t rx
 
 void nodeLoop() {
   pe::setLink((nodeId > 0 && lastPolledMs && millis() - lastPolledMs < NODE_LINK_MS) ? pe::LINK_OK : pe::LINK_SEARCH);
-  // Sample on the shared grid (every SAMPLE_MS of network time)
-  int64_t now = nodeNetNow();
-  if (now >= nextSampleNet) {
-    nodeTakeSample();
-    nextSampleNet += SAMPLE_MS;
-    if (nextSampleNet <= now) nextSampleNet = nextGridAfter(now);
-  }
+  nodeSampleIfDue();
 
   // Warn if the hub hasn't polled us for a while (we keep logging regardless)
   if (nodeId > 0 && millis() - lastPolledMs > NODE_LINK_MS && millis() - lastNotPolledWarnMs > NODE_LINK_MS) {

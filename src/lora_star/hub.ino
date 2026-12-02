@@ -40,6 +40,10 @@ uint32_t hubBootId = 0;           // lets the phone notice a hub reboot
 
 int64_t netFromUs(int64_t us) { return us / 1000 + NET_BASE_MS; }
 int64_t netNow() { return netFromUs(esp_timer_get_time()); }
+// First cycle start strictly after `us` that sits CYCLE_PHASE_MS after a sampling-grid tick (see config.h)
+int64_t nextCycleAlignedUs(int64_t us) {
+  return (nextAlignedMs(netFromUs(us), CYCLE_MS, CYCLE_PHASE_MS) - NET_BASE_MS) * 1000LL;
+}
 
 // ---------- Contingencies ----------
 uint8_t  silentCycles = 0;        // cycles in a row where no known node answered
@@ -206,7 +210,7 @@ void hubStartCycle(int64_t now) {
   hubCycle++;
   cycleStartUs = now;
   nextCycleUs += CYCLE_US;
-  if (nextCycleUs <= now) nextCycleUs = now + CYCLE_US;
+  if (nextCycleUs <= now) nextCycleUs = nextCycleAlignedUs(now);   // overran: skip to the next aligned start
 
   qHead = qTail = 0;
   cPolled = cAnswered = cRetries = cBackfilled = cSkipped = 0;
@@ -786,7 +790,7 @@ void hubSetup() {
   server.begin();
   xTaskCreatePinnedToCore(webTask, "web", 8192, NULL, 1, &perfWebTaskH, 0);
 
-  nextCycleUs = esp_timer_get_time() + 500000;   // first cycle in 0.5 s
+  nextCycleUs = nextCycleAlignedUs(esp_timer_get_time() + 500000);   // first cycle after 0.5 s, on the grid phase
   Serial.printf("Reply timeout %.1f ms. HUB running. Open the web page to set the clock.\n",
                 replyTimeoutUs / 1000.0);
 }
