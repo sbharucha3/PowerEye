@@ -40,7 +40,8 @@ const int N_SAMPLES = 2400;                    // 0.6 s at 4 kSPS = 36 cycles of
 const float SAMPLES_PER_SECOND = 4000.0f;
 
 SPIClass adcSpi(HSPI);                         // the radio owns the global SPI (FSPI)
-U8G2_SSD1309_128X64_NONAME0_F_HW_I2C oled(U8G2_R0, U8X8_PIN_NONE);
+// Portrait: content turned 90 deg clockwise, so the screen is 64 px wide x 128 px tall (layout in drawRows).
+U8G2_SSD1309_128X64_NONAME0_F_HW_I2C oled(U8G2_R1, U8X8_PIN_NONE);
 // Waveform buffers for the frequency/THD analysis (19.2 KB). Allocated in begin(), so firmware that links this
 // library without sensing (the hub) does not lose that RAM.
 float* voltageSamples = nullptr;
@@ -233,53 +234,54 @@ bool oledReady(uint32_t now) {
   return ok;
 }
 
+// Portrait layout, 64 x 128: small font 12 chars/line, big font 9 chars/line.
 void drawRows(const Reading &r, bool fault) {
-  char top[24], bot[24], vs[16], is[16], heading[16];
-  const char *voltageLabel = "VOLTAGE";
+  char vBig[16], iBig[16], vIn[16], iIn[16], node[16];
   const char *vStat, *iStat;
-  if (showNodeLabel) {
-    if (displayNodeId) snprintf(heading, sizeof heading, "NODE %u", displayNodeId);
-    else               snprintf(heading, sizeof heading, "NODE ?");
-    voltageLabel = heading;
-  }
   if (fault) {
-    snprintf(top, sizeof top, "ADC FAULT"); snprintf(bot, sizeof bot, "check wiring");
+    snprintf(vBig, sizeof vBig, "ADC FAULT"); snprintf(iBig, sizeof iBig, "--");
+    snprintf(vIn, sizeof vIn, "check wiring"); iIn[0] = 0;
     vStat = "--"; iStat = "--";
-  } else if (r.state == SIG_TRIP) {
-    snprintf(top, sizeof top, "--.-mV -> --.-V");
-    snprintf(bot, sizeof bot, "--.-mV -> --.--A");
-    vStat = "TRIP"; iStat = "TRIP";
-  } else if (r.state == SIG_NO_INPUT) {
-    snprintf(top, sizeof top, "--.-mV -> --.-V");
-    snprintf(bot, sizeof bot, "--.-mV -> --.--A");
-    vStat = "NO INPUT"; iStat = "NO INPUT";
+  } else if (r.state == SIG_TRIP || r.state == SIG_NO_INPUT) {
+    snprintf(vBig, sizeof vBig, "--.-V"); snprintf(iBig, sizeof iBig, "--.--A");
+    snprintf(vIn, sizeof vIn, "--.-mV in"); snprintf(iIn, sizeof iIn, "--.-mV in");
+    vStat = iStat = (r.state == SIG_TRIP) ? "TRIP" : "NO INPUT";
   } else {
-    snprintf(vs, sizeof vs, r.vEvmMv < 1000 ? "%.1fmV" : "%.0fmV", r.vEvmMv);
-    snprintf(is, sizeof is, "%.1fmV", r.iEvmMv);
-    snprintf(top, sizeof top, "%s -> %.1fV", vs, r.vLine);
-    snprintf(bot, sizeof bot, "%s -> %.2fA", is, r.iLine);
+    snprintf(vBig, sizeof vBig, "%.1fV", r.vLine);
+    snprintf(iBig, sizeof iBig, "%.2fA", r.iLine);
+    snprintf(vIn, sizeof vIn, r.vEvmMv < 1000 ? "%.1fmV in" : "%.0fmV in", r.vEvmMv);
+    snprintf(iIn, sizeof iIn, "%.1fmV in", r.iEvmMv);
     vStat = (r.vLine >= V_LO && r.vLine <= V_HI) ? "OK" : "OUT OF RANGE";
     iStat = r.iLine > I_MAX ? "HIGH" : "OK";
   }
   oled.clearBuffer();
   oled.setFont(u8g2_font_5x8_tr);
-  oled.drawStr(0, 8, voltageLabel);
-  oled.drawStr(128 - oled.getStrWidth(vStat), 8, vStat);
-  oled.drawStr(0, 41, "CURRENT");
-  oled.drawStr(128 - oled.getStrWidth(iStat), 41, iStat);
-  oled.drawHLine(0, 31, 128);
+  oled.drawStr(0, 8, "VOLTAGE");
+  oled.drawStr(0, 37, vStat);
+  oled.drawStr(0, 48, vIn);
+  oled.drawHLine(0, 56, 64);
+  oled.drawStr(0, 68, "CURRENT");
+  oled.drawStr(0, 97, iStat);
+  oled.drawStr(0, 108, iIn);
+  if (showNodeLabel) {
+    if (displayNodeId) snprintf(node, sizeof node, "NODE %u", displayNodeId);
+    else               snprintf(node, sizeof node, "NODE ?");
+    oled.drawHLine(0, 114, 64);
+    oled.drawStr(0, 126, node);
+  }
   oled.setFont(u8g2_font_7x13B_tr);
-  oled.drawStr(0, 23, top);
-  oled.drawStr(0, 56, bot);
+  oled.drawStr(0, 25, vBig);
+  oled.drawStr(0, 85, iBig);
   oled.sendBuffer();
 }
 
 void splash() {
   oled.clearBuffer();
-  oled.setFont(u8g2_font_10x20_tr);
-  oled.drawStr(18, 28, "PowerEye");
+  oled.setFont(u8g2_font_7x13B_tr);
+  oled.drawStr(4, 56, "PowerEye");
   oled.setFont(u8g2_font_5x8_tr);
-  oled.drawStr(30, 46, "starting sensors...");
+  oled.drawStr(12, 74, "starting");
+  oled.drawStr(7, 84, "sensors...");
   oled.sendBuffer();
 }
 
